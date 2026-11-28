@@ -8,11 +8,13 @@ const httpError = (message, statusCode) => {
     return e;
 };
 
-// Which status changes are allowed from each current status
+// Which status changes are allowed from each current status.
+// Pay-first flow: requested → paid → assigned → completed.
+// (paid → assigned happens via the assign action below, not updateStatus.)
 const ALLOWED_TRANSITIONS = {
-    requested: ["cancelled"],
-    assigned: ["paid", "cancelled"],
-    paid: ["completed", "cancelled"],
+    requested: ["paid", "cancelled"],
+    paid: ["cancelled"],
+    assigned: ["completed", "cancelled"],
     completed: [],
     cancelled: [],
 };
@@ -46,9 +48,9 @@ export const assignArtists = async (bookingId, artistIds) => {
     const booking = await Booking.findById(bookingId);
     if (!booking) throw httpError("Booking not found", 404);
 
-    // Can only assign while the booking is still open
-    if (!["requested", "assigned"].includes(booking.status)) {
-        throw httpError(`Cannot assign a booking that is ${booking.status}`, 409);
+    // Pay-first: only a PAID booking can be assigned (or an already-assigned one re-assigned)
+    if (!["paid", "assigned"].includes(booking.status)) {
+        throw httpError(`Cannot assign a booking that is ${booking.status} — it must be paid first`, 409);
     }
 
     // Reject malformed ids before hitting the DB

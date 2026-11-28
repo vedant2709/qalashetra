@@ -1,0 +1,231 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../api";
+
+const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export default function Book() {
+  const navigate = useNavigate();
+  const [catalog, setCatalog] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [occasion, setOccasion] = useState("");
+  const [guestCount, setGuestCount] = useState(100);
+  const [eventDate, setEventDate] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [contactPreference, setContactPreference] = useState("pay");
+  const [selected, setSelected] = useState({}); // service -> { packageId, quantity }
+
+  useEffect(() => {
+    api.catalog().then(setCatalog).catch((e) => setError(e.message));
+  }, []);
+
+  const recommendedArtists = Math.max(1, Math.ceil((Number(guestCount) || 0) / 50));
+
+  const toggleService = (key) => {
+    setSelected((prev) => {
+      const next = { ...prev };
+      if (next[key]) {
+        delete next[key];
+      } else {
+        const svc = catalog.services[key];
+        const firstPkg = Object.keys(svc.packages)[0];
+        next[key] = { packageId: firstPkg, quantity: svc.teamSized ? recommendedArtists : 1 };
+      }
+      return next;
+    });
+  };
+
+  const pickPackage = (key, packageId) =>
+    setSelected((prev) => ({ ...prev, [key]: { ...prev[key], packageId } }));
+
+  const total = useMemo(() => {
+    if (!catalog) return 0;
+    return Object.entries(selected).reduce((sum, [key, sel]) => {
+      const price = catalog.services[key].packages[sel.packageId].price;
+      return sum + price * (sel.quantity || 1);
+    }, 0);
+  }, [catalog, selected]);
+
+  const submit = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const items = Object.entries(selected).map(([service, sel]) => ({
+        service,
+        packageId: sel.packageId,
+        quantity: sel.quantity,
+      }));
+      await api.createBooking({
+        occasion,
+        guestCount: Number(guestCount),
+        eventDate,
+        location: { address, city },
+        contactPreference,
+        items,
+      });
+      navigate("/bookings");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error && !catalog) return <div className="text-on-error-container">{error}</div>;
+  if (!catalog) return <div className="text-on-surface-variant">Loading catalog…</div>;
+
+  const canSubmit =
+    occasion && eventDate && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
+
+  return (
+    <div className="space-y-5 pb-28">
+      <div>
+        <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">Book your artists</h1>
+        <p className="font-body-md text-body-md text-on-surface-variant">
+          Tap your choices — your price shows live below.
+        </p>
+      </div>
+
+      <Section n="1" title="Occasion">
+        <div className="flex flex-wrap gap-2">
+          {catalog.occasions.map((o) => (
+            <Chip key={o} active={occasion === o} onClick={() => setOccasion(o)}>
+              {cap(o)}
+            </Chip>
+          ))}
+        </div>
+        <label className="block mt-4 text-label-md font-label-md text-on-surface-variant">Guest count</label>
+        <input
+          type="number"
+          min="1"
+          className="input mt-1 max-w-[160px]"
+          value={guestCount}
+          onChange={(e) => setGuestCount(e.target.value)}
+        />
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          We'll size the team for you — ~{recommendedArtists} artist(s) for {guestCount || 0} guests.
+        </p>
+      </Section>
+
+      <Section n="2" title="Services & package">
+        <div className="space-y-3">
+          {Object.entries(catalog.services).map(([key, svc]) => {
+            const sel = selected[key];
+            return (
+              <div
+                key={key}
+                className={`rounded-2xl border p-3 transition ${
+                  sel ? "border-secondary bg-secondary/5" : "border-outline-variant/50"
+                }`}
+              >
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!sel}
+                    onChange={() => toggleService(key)}
+                    className="accent-secondary w-4 h-4"
+                  />
+                  <span className="font-label-lg text-label-lg text-primary">{svc.label}</span>
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">· {svc.pricingType}</span>
+                </label>
+                {sel && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {Object.entries(svc.packages).map(([pid, pkg]) => (
+                      <button
+                        key={pid}
+                        onClick={() => pickPackage(key, pid)}
+                        className={`text-left rounded-xl border px-3 py-2 bg-surface-container-lowest cursor-pointer transition ${
+                          sel.packageId === pid ? "border-secondary ring-1 ring-secondary/30" : "border-outline-variant/50"
+                        }`}
+                      >
+                        <div className="font-label-md text-label-md text-on-surface">{pkg.label}</div>
+                        <div className="text-secondary font-semibold">{RUPEE(pkg.price)}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section n="3" title="Your details">
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-label-md font-label-md text-on-surface-variant">Event date</label>
+            <input type="date" className="input mt-1" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+          </div>
+          <div>
+            <label className="text-label-md font-label-md text-on-surface-variant">City</label>
+            <input className="input mt-1" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Pune" />
+          </div>
+        </div>
+        <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Address / venue</label>
+        <input className="input mt-1" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Venue address" />
+
+        <label className="text-label-md font-label-md text-on-surface-variant mt-4 block">How would you like to proceed?</label>
+        <div className="flex flex-wrap gap-2 mt-1">
+          {[
+            ["pay", "Pay now"],
+            ["whatsapp", "Talk on WhatsApp"],
+            ["callback", "Request a callback"],
+          ].map(([v, l]) => (
+            <Chip key={v} active={contactPreference === v} onClick={() => setContactPreference(v)}>
+              {l}
+            </Chip>
+          ))}
+        </div>
+      </Section>
+
+      {error && (
+        <div className="text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>
+      )}
+
+      <div className="fixed bottom-0 left-0 right-0 bg-surface-container-lowest border-t border-outline-variant/40 shadow-[0_-4px_20px_-6px_rgba(10,41,71,0.1)]">
+        <div className="max-w-3xl mx-auto px-margin py-3 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Total · fixed</div>
+            <div className="font-headline-sm text-headline-sm text-primary">{RUPEE(total)}</div>
+          </div>
+          <button disabled={!canSubmit || busy} onClick={submit} className="btn-primary px-6 py-3">
+            {busy ? "Booking…" : "Confirm booking →"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ n, title, children }) {
+  return (
+    <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)]">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="w-6 h-6 rounded-lg bg-secondary-container text-on-secondary-container text-label-sm font-bold grid place-items-center">
+          {n}
+        </span>
+        <h2 className="font-headline-sm text-headline-sm text-primary">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Chip({ active, children, ...props }) {
+  return (
+    <button
+      {...props}
+      className={`px-4 py-2 rounded-full border text-label-md font-label-md cursor-pointer transition ${
+        active
+          ? "border-secondary bg-secondary/10 text-secondary"
+          : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}

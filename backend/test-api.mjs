@@ -602,76 +602,72 @@ async function run() {
         assert(r.data.artists.every((a) => !("password" in a)), "no password field");
     });
 
-    await test("admin assigns artist → 200, status assigned, assignedAt set", async () => {
+    // Helper: create a booking as a client and return its id
+    async function makeBooking(clientJar, body) {
+        const csrf = await csrfFor(clientJar);
+        const r = await req(clientJar, "POST", "/api/bookings", {
+            csrf,
+            body: {
+                occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }],
+                ...body,
+            },
+        });
+        return r.data.booking._id;
+    }
+    async function adminPatch(adminJar, path, body) {
+        const csrf = await csrfFor(adminJar);
+        return req(adminJar, "PATCH", path, { csrf, body });
+    }
+
+    await test("pay-first: assign a PAID booking → 200, assigned + assignedAt", async () => {
         const admin = await registerAdmin();
         const artist = await registerUser("artist");
+        const id = await makeBooking(await registerClient());
 
-        // a client makes a booking
-        const client = await registerClient();
-        let csrf = await csrfFor(client);
-        const created = await req(client, "POST", "/api/bookings", {
-            csrf, body: { occasion: "wedding", guestCount: 50, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
-        });
-        const id = created.data.booking._id;
+        const paid = await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        eq(paid.status, 200, "requested→paid");
 
-        csrf = await csrfFor(admin);
-        const r = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, {
-            csrf, body: { artistIds: [artist.user.id] },
-        });
-        eq(r.status, 200, "status");
+        const r = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+        eq(r.status, 200, "assign status");
         eq(r.data.booking.status, "assigned", "booking.status");
         assert(r.data.booking.assignedAt, "assignedAt should be set");
         assert(r.data.booking.assignedArtists.includes(artist.user.id), "artist in assignedArtists");
     });
 
-    await test("assign non-artist user id → 400", async () => {
+    await test("pay-first: assigning an UNPAID (requested) booking → 409", async () => {
         const admin = await registerAdmin();
-        const client = await registerUser(); // role: client, not artist
+        const artist = await registerUser("artist");
+        const id = await makeBooking(await registerClient());
 
-        const bookingOwner = await registerClient();
-        let csrf = await csrfFor(bookingOwner);
-        const created = await req(bookingOwner, "POST", "/api/bookings", {
-            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "nailart", packageId: "upto_5" }] },
-        });
-        const id = created.data.booking._id;
+        const r = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+        eq(r.status, 409, "cannot assign before payment");
+    });
 
-        csrf = await csrfFor(admin);
-        const r = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, {
-            csrf, body: { artistIds: [client.user.id] },
-        });
+    await test("assign non-artist user id (on a paid booking) → 400", async () => {
+        const admin = await registerAdmin();
+        const notArtist = await registerUser(); // role: client
+        const id = await makeBooking(await registerClient());
+
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        const r = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [notArtist.user.id] });
         eq(r.status, 400, "status");
     });
 
-    await test("assign to a paid booking → 409; illegal status transition → 409", async () => {
+    await test("status machine: requested→completed illegal (409); full happy path + late assign 409", async () => {
         const admin = await registerAdmin();
         const artist = await registerUser("artist");
-        const client = await registerClient();
+        const id = await makeBooking(await registerClient());
 
-        let csrf = await csrfFor(client);
-        const created = await req(client, "POST", "/api/bookings", {
-            csrf, body: { occasion: "corporate", guestCount: 80, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
-        });
-        const id = created.data.booking._id;
+        const illegal = await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "completed" });
+        eq(illegal.status, 409, "requested→completed must be rejected");
 
-        // assign → then move to paid
-        csrf = await csrfFor(admin);
-        await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, { csrf, body: { artistIds: [artist.user.id] } });
-        csrf = await csrfFor(admin);
-        const paid = await req(admin, "PATCH", `/api/admin/bookings/${id}/status`, { csrf, body: { status: "paid" } });
-        eq(paid.status, 200, "assigned→paid ok");
+        eq((await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" })).status, 200, "requested→paid");
+        eq((await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] })).status, 200, "paid→assigned");
+        eq((await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "completed" })).status, 200, "assigned→completed");
 
-        // re-assigning a paid booking is not allowed
-        csrf = await csrfFor(admin);
-        const reassign = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, { csrf, body: { artistIds: [artist.user.id] } });
-        eq(reassign.status, 409, "assign on paid → 409");
-
-        // illegal transition paid→assigned
-        csrf = await csrfFor(admin);
-        const bad = await req(admin, "PATCH", `/api/admin/bookings/${id}/status`, { csrf, body: { status: "assigned" } });
-        eq(bad.status, 409, "illegal transition → 409");
+        const late = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+        eq(late.status, 409, "assign on completed → 409");
     });
 
     await test("admin leads = requested + whatsapp/callback only", async () => {

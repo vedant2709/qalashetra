@@ -1,0 +1,245 @@
+import { useEffect, useState, useCallback } from "react";
+import { api } from "../../api";
+
+const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const STATUS = {
+  requested: "bg-secondary-container text-on-secondary-container",
+  assigned: "bg-primary/10 text-primary",
+  paid: "bg-primary text-on-primary",
+  completed: "bg-surface-variant text-on-surface-variant",
+  cancelled: "bg-error-container text-on-error-container",
+};
+// Allowed next statuses (mirrors the backend pay-first transition rules).
+// paid → assigned happens via the Assign action, not a status button.
+const NEXT = {
+  requested: ["paid", "cancelled"],
+  paid: ["cancelled"],
+  assigned: ["completed", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+const FILTERS = ["paid", "requested", "assigned", "completed", "cancelled", "all"];
+
+export default function AdminQueue() {
+  const [filter, setFilter] = useState("paid");
+  const [bookings, setBookings] = useState(null);
+  const [artists, setArtists] = useState([]);
+  const [error, setError] = useState("");
+  const [assigningId, setAssigningId] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [working, setWorking] = useState(false);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const { bookings } = await api.adminBookings(filter === "all" ? undefined : filter);
+      setBookings(bookings);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    api.adminArtists().then((d) => setArtists(d.artists)).catch(() => {});
+  }, []);
+
+  const openAssign = (id) => {
+    setAssigningId(id === assigningId ? null : id);
+    setPicked([]);
+  };
+
+  const togglePick = (id) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const confirmAssign = async (bookingId) => {
+    if (picked.length === 0) return;
+    setWorking(true);
+    setError("");
+    try {
+      await api.assignArtists(bookingId, picked);
+      setAssigningId(null);
+      setPicked([]);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const changeStatus = async (bookingId, status) => {
+    setWorking(true);
+    setError("");
+    try {
+      await api.updateStatus(bookingId, status);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">Request Queue</h1>
+        <p className="font-body-md text-body-md text-on-surface-variant">
+          Paid bookings awaiting an artist. (Unpaid ones are leads — chase them, or “Mark paid” once they pay.)
+        </p>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-3.5 py-1.5 rounded-full border text-label-md font-label-md capitalize cursor-pointer transition ${
+              filter === f
+                ? "border-secondary bg-secondary/10 text-secondary"
+                : "border-outline-variant/60 text-on-surface-variant"
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <div className="text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>
+      )}
+
+      {!bookings ? (
+        <div className="text-on-surface-variant">Loading…</div>
+      ) : bookings.length === 0 ? (
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
+          No bookings in “{filter}”.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {bookings.map((b) => {
+            const canAssign = b.status === "paid" || b.status === "assigned";
+            return (
+              <div
+                key={b._id}
+                className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-headline-sm text-headline-sm text-primary capitalize">
+                      {b.occasion} · {b.guestCount} guests
+                    </div>
+                    <div className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                      {b.client?.name} · {b.client?.email}
+                      {b.client?.phone ? ` · ${b.client.phone}` : ""}
+                    </div>
+                    <div className="font-body-sm text-body-sm text-on-surface-variant">
+                      {new Date(b.eventDate).toLocaleDateString()} · {b.location?.city || b.location?.address}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full capitalize font-semibold ${STATUS[b.status]}`}>
+                      {b.status}
+                    </span>
+                    <span className="text-label-sm font-label-sm text-on-surface-variant capitalize">
+                      via {b.contactPreference}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {b.items.map((it, i) => (
+                    <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
+                      {it.packageLabel} ×{it.quantity}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-outline-variant/30 pt-3">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    {b.assignedArtists?.length
+                      ? `${b.assignedArtists.length} artist(s) assigned`
+                      : "No artist yet"}
+                  </span>
+                  <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
+                </div>
+
+                {/* Actions */}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {canAssign && (
+                    <button
+                      onClick={() => openAssign(b._id)}
+                      className="btn-primary px-4 py-2"
+                    >
+                      {b.status === "assigned" ? "Reassign artist" : "Assign artist"}
+                    </button>
+                  )}
+                  {NEXT[b.status].map((s) => (
+                    <button
+                      key={s}
+                      disabled={working}
+                      onClick={() => changeStatus(b._id, s)}
+                      className="px-4 py-2 rounded-full border border-outline-variant/60 text-label-md font-label-md text-on-surface-variant hover:border-secondary hover:text-secondary transition cursor-pointer capitalize"
+                    >
+                      Mark {s}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Assign panel */}
+                {assigningId === b._id && (
+                  <div className="mt-4 rounded-xl border border-secondary/30 bg-secondary/5 p-4">
+                    <div className="font-label-md font-label-md text-primary mb-2">Choose artist(s)</div>
+                    {artists.length === 0 ? (
+                      <div className="text-body-sm text-on-surface-variant">
+                        No artists registered yet. Have artists sign up (role: artist) first.
+                      </div>
+                    ) : (
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        {artists.map((a) => (
+                          <label
+                            key={a._id}
+                            className="flex items-center gap-2 bg-surface-container-lowest rounded-lg border border-outline-variant/40 px-3 py-2 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              className="accent-secondary"
+                              checked={picked.includes(a._id)}
+                              onChange={() => togglePick(a._id)}
+                            />
+                            <span className="text-body-sm text-on-surface">{a.name}</span>
+                            <span className="text-label-sm text-on-surface-variant ml-auto">{a.email}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        disabled={picked.length === 0 || working}
+                        onClick={() => confirmAssign(b._id)}
+                        className="btn-primary px-4 py-2"
+                      >
+                        {working ? "Assigning…" : `Confirm (${picked.length})`}
+                      </button>
+                      <button
+                        onClick={() => setAssigningId(null)}
+                        className="px-4 py-2 rounded-full border border-outline-variant/60 text-label-md font-label-md text-on-surface-variant cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

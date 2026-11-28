@@ -1,0 +1,135 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../api";
+
+const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
+
+// Client-facing presentation — intentionally NOT the raw internal status.
+// After payment we reassure, never imply something is missing.
+const CLIENT_STATUS = {
+  requested: {
+    label: "Awaiting confirmation",
+    pill: "bg-secondary-container text-on-secondary-container",
+    icon: "schedule",
+    tone: "muted",
+    note: (b) =>
+      b.contactPreference === "pay"
+        ? "Finish payment to lock in your booking."
+        : "We’ll reach out shortly to confirm the details with you.",
+  },
+  paid: {
+    label: "Confirmed",
+    pill: "bg-primary text-on-primary",
+    icon: "check_circle",
+    tone: "good",
+    note: () =>
+      "Payment received — you’re all set! We’re now hand-picking a verified artist for your event. Their profile will appear here shortly, backed by our arrival guarantee.",
+  },
+  assigned: {
+    label: "Artist confirmed",
+    pill: "bg-secondary text-on-secondary",
+    icon: "verified",
+    tone: "good",
+    note: (b) =>
+      `Your ${b.assignedArtists?.length > 1 ? "artists are" : "artist is"} booked and ready for your event. See you there!`,
+  },
+  completed: {
+    label: "Completed",
+    pill: "bg-surface-variant text-on-surface-variant",
+    icon: "celebration",
+    tone: "muted",
+    note: () => "Thank you — we hope your celebration was wonderful!",
+  },
+  cancelled: {
+    label: "Cancelled",
+    pill: "bg-error-container text-on-error-container",
+    icon: "cancel",
+    tone: "muted",
+    note: () => "This booking was cancelled.",
+  },
+};
+
+export default function MyBookings() {
+  const [bookings, setBookings] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .myBookings()
+      .then((d) => setBookings(d.bookings))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <div className="text-on-error-container">{error}</div>;
+  if (!bookings) return <div className="text-on-surface-variant">Loading…</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">My Bookings</h1>
+        <Link to="/book" className="btn-primary px-4">
+          + New booking
+        </Link>
+      </div>
+
+      {bookings.length === 0 ? (
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
+          No bookings yet.{" "}
+          <Link to="/book" className="text-secondary font-semibold">
+            Book your first artist →
+          </Link>
+        </div>
+      ) : (
+        bookings.map((b) => {
+          const s = CLIENT_STATUS[b.status] || CLIENT_STATUS.requested;
+          return (
+            <div
+              key={b._id}
+              className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)]"
+            >
+              <div className="flex items-center justify-between">
+                <div className="font-headline-sm text-headline-sm text-primary capitalize">
+                  {b.occasion} · {b.guestCount} guests
+                </div>
+                <span className={`inline-flex items-center gap-1 text-label-sm font-label-sm px-2.5 py-1 rounded-full font-semibold ${s.pill}`}>
+                  <span className="material-symbols-outlined text-[14px]">{s.icon}</span>
+                  {s.label}
+                </span>
+              </div>
+              <div className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                {new Date(b.eventDate).toLocaleDateString()} · {b.location?.city || b.location?.address}
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {b.items.map((it, i) => (
+                  <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
+                    {it.packageLabel} ×{it.quantity}
+                  </span>
+                ))}
+              </div>
+
+              {/* Reassurance message — positive after payment */}
+              <div
+                className={`mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-body-sm ${
+                  s.tone === "good"
+                    ? "bg-secondary/5 border border-secondary/20 text-on-surface"
+                    : "bg-surface-container text-on-surface-variant"
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[18px] ${s.tone === "good" ? "text-secondary" : "text-on-surface-variant"}`}>
+                  {s.icon}
+                </span>
+                <span>{s.note(b)}</span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-outline-variant/30 pt-3">
+                <span className="font-body-sm text-body-sm text-on-surface-variant">Total</span>
+                <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import bookingRoutes from "./modules/booking/booking.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
+import { CATALOG, OCCASIONS } from "./config/catalog.js";
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
 
@@ -38,6 +39,11 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }); // 100 re
 // --- Health check route ---
 app.get("/api/health", (req, res) => {
     res.json({ status: "ok", message: "Server is running 🎨" });
+});
+
+// --- Public catalog (services, packages, prices) for the booking page ---
+app.get("/api/catalog", (req, res) => {
+    res.json({ occasions: OCCASIONS, services: CATALOG });
 });
 
 // --- Routes (csrf guard applies to state-changing requests; it skips GET/HEAD) ---
