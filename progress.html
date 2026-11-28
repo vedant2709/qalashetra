@@ -34,9 +34,8 @@
     color:var(--ink);font-family:var(--sans);line-height:1.5;
     -webkit-font-smoothing:antialiased;padding:40px 24px 80px;
   }
-  .wrap{max-width:960px;margin:0 auto}
+  .wrap{max-width:980px;margin:0 auto}
 
-  /* ---- header ---- */
   .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:8px}
   .brand{display:flex;align-items:center;gap:13px}
   .logo{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,var(--violet),var(--gold));
@@ -45,73 +44,70 @@
   .sub{color:var(--muted);font-size:13px;margin-top:2px}
   .asof{font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 
-  /* ---- overall progress ---- */
   .overall{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:22px 0 26px}
   .overall-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:11px}
   .overall-head b{font-size:13px;color:var(--ink-soft);font-weight:600;text-transform:uppercase;letter-spacing:.7px}
   .overall-head .pct{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--gold)}
   .bar{height:9px;border-radius:6px;background:var(--bg-2);overflow:hidden}
-  .bar>span{display:block;height:100%;width:50%;border-radius:6px;
-    background:linear-gradient(90deg,var(--violet),var(--gold))}
+  .bar>span{display:block;height:100%;width:67%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--gold))}
   .overall .note{font-size:12px;color:var(--muted);margin-top:10px}
 
-  /* ---- stat cards ---- */
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:30px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:30px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px}
-  .stat .n{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .stat .n{font-family:var(--mono);font-size:28px;font-weight:700;letter-spacing:-1px;line-height:1}
   .stat .l{font-size:12px;color:var(--muted);margin-top:7px;text-transform:uppercase;letter-spacing:.6px}
   .stat.good .n{color:var(--green)}
   .stat.v .n{color:#9f8cff}
   .stat.g .n{color:var(--gold)}
+  .stat.b .n{color:var(--blue)}
 
-  /* ---- section ---- */
   section{margin-bottom:34px}
   .sec-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
   .sec-head h2{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink-soft)}
   .sec-head .rule{flex:1;height:1px;background:var(--line)}
 
-  /* ---- module grid ---- */
-  .mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
   .mod{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;position:relative;overflow:hidden}
   .mod::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px}
   .mod.done::before{background:var(--green)}
   .mod.next::before{background:var(--amber)}
   .mod.todo::before{background:#3a3e5e}
   .mod h3{font-size:14.5px;font-weight:650;margin-bottom:3px}
-  .mod p{font-size:12px;color:var(--muted);line-height:1.45}
+  .mod p{font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px}
   .pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;font-weight:600;
     padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:9px}
   .pill.done{background:var(--green-bg);color:var(--green)}
   .pill.next{background:var(--amber-bg);color:var(--amber)}
   .pill.todo{background:var(--slate-bg);color:var(--muted)}
+  .layers{display:flex;gap:6px}
+  .layer{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:6px}
+  .layer.ok{background:var(--green-bg);color:var(--green)}
+  .layer.part{background:var(--amber-bg);color:var(--amber)}
+  .layer.no{background:var(--slate-bg);color:var(--muted)}
 
-  /* ---- endpoint table ---- */
   .tablewrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
   .scroll{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px;min-width:460px}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px;min-width:480px}
   thead th{background:var(--card-2);color:var(--muted);text-align:left;font-size:10.5px;font-weight:600;
     text-transform:uppercase;letter-spacing:.7px;padding:9px 16px;font-family:var(--sans)}
   tbody td{padding:9px 16px;border-top:1px solid var(--line);color:var(--ink-soft)}
   tbody tr:hover td{background:var(--card-2)}
   .grp td{background:var(--bg-2);color:var(--ink-soft);font-family:var(--sans);font-weight:650;
     font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;padding:7px 16px}
-  .m{display:inline-block;min-width:52px;text-align:center;font-size:10.5px;font-weight:700;
-    padding:3px 7px;border-radius:6px;letter-spacing:.4px}
+  .m{display:inline-block;min-width:52px;text-align:center;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:6px;letter-spacing:.4px}
   .m.get{background:#15324f;color:#6fb0ff}
   .m.post{background:#2a2550;color:#a996ff}
   .m.patch{background:#312815;color:var(--gold)}
   .path{color:var(--ink)}
   .guard{color:var(--muted);font-family:var(--sans);font-size:11.5px}
+  .ok-dot{color:var(--green);font-weight:800}
 
-  /* ---- checklist ---- */
   .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px}
   .check{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--ink-soft);padding:3px 0}
   .tick{color:var(--green);font-weight:800;flex-shrink:0;font-size:13px;margin-top:1px}
 
-  /* ---- roadmap ---- */
   .road{display:flex;flex-direction:column;gap:10px}
-  .step{display:flex;gap:13px;align-items:flex-start;background:var(--card);border:1px solid var(--line);
-    border-radius:11px;padding:13px 15px}
+  .step{display:flex;gap:13px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
   .step .idx{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--violet);
     background:var(--violet-soft);width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .step b{font-size:14px;font-weight:650}
@@ -129,7 +125,7 @@
       <div class="logo">Q</div>
       <div>
         <h1>Qalashetra — Build Progress</h1>
-        <div class="sub">Backend API · Node · Express 5 · MongoDB · JWT</div>
+        <div class="sub">Backend · Node / Express 5 / MongoDB &nbsp;·&nbsp; Frontend · React / Vite / Tailwind</div>
       </div>
     </div>
     <div class="asof">Updated 28 Nov 2026</div>
@@ -137,59 +133,65 @@
 
   <div class="overall">
     <div class="overall-head">
-      <b>Core modules complete</b>
-      <span class="pct">50%</span>
+      <b>Full-stack modules complete</b>
+      <span class="pct">67%</span>
     </div>
     <div class="bar"><span></span></div>
-    <div class="note">3 of 6 modules shipped — the full client → book → admin-assign loop works end to end.</div>
+    <div class="note">4 of 6 modules shipped front-to-back — host books → pays (Razorpay) → admin assigns a vetted artist, live in the browser on the Stitch theme.</div>
   </div>
 
   <div class="stats">
-    <div class="stat v"><div class="n">14</div><div class="l">API endpoints</div></div>
-    <div class="stat good"><div class="n">48</div><div class="l">Tests passing</div></div>
-    <div class="stat"><div class="n">3</div><div class="l">Modules done</div></div>
-    <div class="stat"><div class="n">2</div><div class="l">Data models</div></div>
-    <div class="stat g"><div class="n">12</div><div class="l">Security layers</div></div>
+    <div class="stat v"><div class="n">17</div><div class="l">API endpoints</div></div>
+    <div class="stat good"><div class="n">54</div><div class="l">Tests passing</div></div>
+    <div class="stat b"><div class="n">8</div><div class="l">Frontend pages</div></div>
+    <div class="stat"><div class="n">4/6</div><div class="l">Modules done</div></div>
+    <div class="stat g"><div class="n">13</div><div class="l">Security layers</div></div>
   </div>
 
   <section>
-    <div class="sec-head"><h2>Modules</h2><div class="rule"></div></div>
+    <div class="sec-head"><h2>Modules — backend + frontend</h2><div class="rule"></div></div>
     <div class="mods">
       <div class="mod done">
         <span class="pill done">● Shipped</span>
         <h3>Auth &amp; Session</h3>
-        <p>Register, login, logout, /me. httpOnly JWT cookie, bcrypt, CSRF.</p>
+        <p>Register/login/logout/me, role signup (client / artist), httpOnly JWT cookie, CSRF.</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
       <div class="mod done">
         <span class="pill done">● Shipped</span>
         <h3>Bookings</h3>
-        <p>Create with server-side pricing, list mine, get one. Catalog-driven.</p>
+        <p>Catalog-driven pricing (server-side), create / list, live price bar, reassuring client statuses.</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
       <div class="mod done">
         <span class="pill done">● Shipped</span>
         <h3>Admin: Queue &amp; Assign</h3>
-        <p>Request queue, leads, artist list, assign artists, status transitions.</p>
+        <p>Pay-first queue, leads (WhatsApp/call), artist list, assign + status transitions.</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
-      <div class="mod next">
-        <span class="pill next">◗ Next up</span>
+      <div class="mod done">
+        <span class="pill done">● Shipped</span>
         <h3>Payments (Razorpay)</h3>
-        <p>Move bookings assigned → paid through the platform. Needs API keys.</p>
+        <p>Checkout on “Pay now” → signature verified → auto-flip requested → paid. Add test keys to go live.</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
       <div class="mod todo">
         <span class="pill todo">○ Planned</span>
         <h3>Artist Profile &amp; Portfolio</h3>
-        <p>Bio, portfolio (Cloudinary), tier / rating / strikes, availability.</p>
+        <p>Portfolio (Cloudinary), tier / rating / strikes, availability — feeds assign ranking.</p>
+        <div class="layers"><span class="layer part">BE ~ role only</span><span class="layer part">FE ~ placeholder</span></div>
       </div>
       <div class="mod todo">
         <span class="pill todo">○ Planned</span>
         <h3>Artist Dashboard</h3>
-        <p>Assigned gigs + radically transparent earnings view.</p>
+        <p>Assigned gigs + radically transparent earnings — the retention engine.</p>
+        <div class="layers"><span class="layer no">BE ✗</span><span class="layer part">FE ~ placeholder</span></div>
       </div>
     </div>
   </section>
 
   <section>
-    <div class="sec-head"><h2>Endpoints</h2><div class="rule"></div></div>
+    <div class="sec-head"><h2>Backend endpoints</h2><div class="rule"></div></div>
     <div class="tablewrap"><div class="scroll">
       <table>
         <thead><tr><th>Method</th><th>Path</th><th>Access</th></tr></thead>
@@ -197,6 +199,7 @@
           <tr class="grp"><td colspan="3">Auth &amp; System</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="path">/api/health</td><td class="guard">public</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="path">/api/csrf-token</td><td class="guard">public</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="path">/api/catalog</td><td class="guard">public</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="path">/api/auth/register</td><td class="guard">public · csrf</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="path">/api/auth/login</td><td class="guard">public · csrf</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="path">/api/auth/logout</td><td class="guard">public · csrf</td></tr>
@@ -211,11 +214,44 @@
           <tr><td><span class="m get">GET</span></td><td class="path">/api/admin/bookings</td><td class="guard">admin</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="path">/api/admin/leads</td><td class="guard">admin</td></tr>
           <tr><td><span class="m get">GET</span></td><td class="path">/api/admin/artists</td><td class="guard">admin</td></tr>
-          <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/bookings/:id/assign</td><td class="guard">admin · csrf</td></tr>
+          <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/bookings/:id/assign</td><td class="guard">admin · csrf · paid-only</td></tr>
           <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/bookings/:id/status</td><td class="guard">admin · csrf</td></tr>
+
+          <tr class="grp"><td colspan="3">Payments (Razorpay)</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="path">/api/payments/order</td><td class="guard">protect · csrf · requested-only</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="path">/api/payments/verify</td><td class="guard">protect · csrf · signature</td></tr>
         </tbody>
       </table>
     </div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Frontend routes</h2><div class="rule"></div></div>
+    <div class="tablewrap"><div class="scroll">
+      <table>
+        <thead><tr><th>Route</th><th>Page</th><th>Access</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="4">Public</td></tr>
+          <tr><td class="path">/</td><td>Landing (Stitch design)</td><td class="guard">public</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/login</td><td>Login / Signup (role toggle)</td><td class="guard">public</td><td><span class="ok-dot">✓ done</span></td></tr>
+
+          <tr class="grp"><td colspan="4">Client</td></tr>
+          <tr><td class="path">/book</td><td>Booking flow (live price)</td><td class="guard">protect</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/bookings</td><td>My Bookings (reassuring status)</td><td class="guard">protect</td><td><span class="ok-dot">✓ done</span></td></tr>
+
+          <tr class="grp"><td colspan="4">Artist</td></tr>
+          <tr><td class="path">/artist</td><td>Artist home</td><td class="guard">protect</td><td class="guard">placeholder — dashboard pending</td></tr>
+
+          <tr class="grp"><td colspan="4">Admin</td></tr>
+          <tr><td class="path">/admin/queue</td><td>Request Queue + assign</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/admin/leads</td><td>Leads (WhatsApp / call)</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/admin/artists</td><td>Artists list</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
+        </tbody>
+      </table>
+    </div></div>
+    <p style="font-size:12px;color:var(--muted);margin-top:10px">
+      Shared infra: <b style="color:var(--ink-soft)">api.js</b> (CSRF + cookie plumbing, 403-retry), AuthContext, Protected/Admin route guards, and the Stitch design tokens (M3 colors, Outfit/Inter) as shared Tailwind v4 theme.
+    </p>
   </section>
 
   <section>
@@ -224,7 +260,7 @@
       <div class="check"><span class="tick">✓</span>bcrypt password hashing</div>
       <div class="check"><span class="tick">✓</span>httpOnly JWT cookie (XSS-safe)</div>
       <div class="check"><span class="tick">✓</span>CSRF double-submit protection</div>
-      <div class="check"><span class="tick">✓</span>CORS with credentials</div>
+      <div class="check"><span class="tick">✓</span>CORS — credentialed, exact origin</div>
       <div class="check"><span class="tick">✓</span>Helmet security headers</div>
       <div class="check"><span class="tick">✓</span>Rate limiting on auth</div>
       <div class="check"><span class="tick">✓</span>Zod input validation</div>
@@ -233,20 +269,23 @@
       <div class="check"><span class="tick">✓</span>Role-based authorization</div>
       <div class="check"><span class="tick">✓</span>Safe errors (no leak) + JSON 404</div>
       <div class="check"><span class="tick">✓</span>Graceful shutdown + crash handlers</div>
+      <div class="check"><span class="tick">✓</span>Razorpay signature verified (HMAC)</div>
     </div>
   </section>
 
   <section>
     <div class="sec-head"><h2>Roadmap</h2><div class="rule"></div></div>
     <div class="road">
-      <div class="step"><div class="idx">1</div><div><b>Payments — Razorpay</b><p>In-app checkout; booking moves assigned → paid, commission captured.</p></div></div>
+      <div class="step"><div class="idx">1</div><div><b>Artist dashboard</b><p>Assigned gigs + transparent earnings view — turn the placeholder into the real thing.</p></div></div>
       <div class="step"><div class="idx">2</div><div><b>Artist profile &amp; portfolio</b><p>Cloudinary uploads, tier / rating / strikes — feeds the Assign screen ranking.</p></div></div>
-      <div class="step"><div class="idx">3</div><div><b>Artist dashboard</b><p>Gigs + transparent earnings — the retention engine.</p></div></div>
-      <div class="step"><div class="idx">4</div><div><b>Production polish</b><p>Structured logging, refresh-token rotation, email verification &amp; password reset.</p></div></div>
+      <div class="step"><div class="idx">3</div><div><b>Production polish</b><p>Structured logging, refresh-token rotation, email verification &amp; password reset, Razorpay webhook.</p></div></div>
     </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:12px">
+      ✓ Recently done: Razorpay payments (checkout → signature verify → paid) · pay-first flow · auth-aware landing header · client-facing reassuring statuses · Stitch landing in React.
+    </p>
   </section>
 
-  <footer>Qalashetra · 14 endpoints · 48 tests green · run <span style="color:var(--gold)">npm run test:api</span></footer>
+  <footer>Qalashetra · 17 endpoints · 54 tests green · 8 pages · run <span style="color:var(--gold)">npm run test:api</span></footer>
 
 </div>
 </body>

@@ -2,10 +2,14 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
+const destFor = (role) =>
+  role === "admin" ? "/admin" : role === "artist" ? "/artist" : "/book";
+
 export default function Login() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
+  const [role, setRole] = useState("client");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,8 +24,8 @@ export default function Login() {
       const u =
         mode === "login"
           ? await login({ email: form.email, password: form.password })
-          : await register(form);
-      navigate(u.role === "admin" ? "/admin" : "/book");
+          : await register({ ...form, role });
+      navigate(destFor(u.role));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -40,10 +44,16 @@ export default function Login() {
           {mode === "login" ? "Welcome back" : "Create your account"}
         </h1>
         <p className="font-body-sm text-body-sm text-on-surface-variant mb-6">
-          {mode === "login" ? "Log in to book artists." : "Let's get your celebration sorted."}
+          {mode === "login" ? "Log in to continue." : "Let's get you set up on Qalashetra."}
         </p>
 
         <form onSubmit={submit} className="space-y-3">
+          {mode === "register" && (
+            <div className="grid grid-cols-2 gap-2 mb-1">
+              <RoleButton active={role === "client"} onClick={() => setRole("client")} icon="celebration" label="I'm hosting" />
+              <RoleButton active={role === "artist"} onClick={() => setRole("artist")} icon="palette" label="I'm an artist" />
+            </div>
+          )}
           {mode === "register" && (
             <input className="input" placeholder="Full name" value={form.name} onChange={set("name")} required />
           )}
@@ -68,5 +78,22 @@ export default function Login() {
         </button>
       </div>
     </div>
+  );
+}
+
+function RoleButton({ active, onClick, icon, label }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-center gap-1 rounded-xl border py-3 text-label-md font-label-md cursor-pointer transition ${
+        active
+          ? "border-secondary bg-secondary/10 text-secondary"
+          : "border-outline-variant/60 text-on-surface-variant"
+      }`}
+    >
+      <span className="material-symbols-outlined text-[22px]">{icon}</span>
+      {label}
+    </button>
   );
 }

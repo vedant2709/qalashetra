@@ -77,6 +77,13 @@ const bookingSchema = new mongoose.Schema(
             default: "pay",
         },
 
+        // Razorpay payment details (orderId set at checkout, rest on success)
+        payment: {
+            orderId: { type: String },
+            paymentId: { type: String },
+            paidAt: { type: Date },
+        },
+
         // Filled by admin on the Assign screen (artists are Users with role "artist")
         assignedArtists: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
         assignedAt: { type: Date }, // set when an artist is assigned

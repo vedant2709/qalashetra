@@ -294,7 +294,7 @@ export default function Landing() {
               <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
                 Showcase your craft to distinguished hosts across the globe.
               </p>
-              <a className="font-label-md text-label-md text-secondary hover:text-primary transition-colors" href="#">Apply as an Artisan →</a>
+              <Link className="font-label-md text-label-md text-secondary hover:text-primary transition-colors" to="/login">Apply as an Artisan →</Link>
             </div>
           </div>
           <div className="pt-space-md flex flex-col md:flex-row items-center justify-between gap-space-md border-t border-outline-variant/40">

@@ -701,6 +701,60 @@ async function run() {
         eq(r.status, 403, "status (csrf missing)");
     });
 
+    console.log("\n── Payments (guards; live checkout needs keys + browser) ──");
+
+    await test("create order without auth → 401", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/payments/order", {
+            csrf, body: { bookingId: "000000000000000000000000" },
+        });
+        eq(r.status, 401, "status");
+    });
+
+    await test("create order without csrf → 403", async () => {
+        const client = await registerClient();
+        const r = await req(client, "POST", "/api/payments/order", {
+            body: { bookingId: "000000000000000000000000" },
+        });
+        eq(r.status, 403, "status");
+    });
+
+    await test("create order for another user's booking → 403", async () => {
+        const owner = await registerClient();
+        const id = await makeBooking(owner);
+        const other = await registerClient();
+        const csrf = await csrfFor(other);
+        const r = await req(other, "POST", "/api/payments/order", { csrf, body: { bookingId: id } });
+        eq(r.status, 403, "status");
+    });
+
+    await test("create order for a non-requested (paid) booking → 409", async () => {
+        const admin = await registerAdmin();
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/payments/order", { csrf, body: { bookingId: id } });
+        eq(r.status, 409, "status");
+    });
+
+    await test("verify with a mismatched order → 400 (signature guard)", async () => {
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/payments/verify", {
+            csrf,
+            body: {
+                bookingId: id,
+                razorpay_order_id: "order_fake",
+                razorpay_payment_id: "pay_fake",
+                razorpay_signature: "sig_fake",
+            },
+        });
+        eq(r.status, 400, "status (order does not match booking)");
+    });
+
     // ---------- verdict ----------
     const pass = results.filter((r) => r.state === "pass").length;
     const fail = results.filter((r) => r.state === "fail").length;

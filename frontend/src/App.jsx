@@ -8,6 +8,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Book from "./pages/Book";
 import MyBookings from "./pages/MyBookings";
+import ArtistHome from "./pages/ArtistHome";
 import AdminQueue from "./pages/admin/AdminQueue";
 import AdminLeads from "./pages/admin/AdminLeads";
 import AdminArtists from "./pages/admin/AdminArtists";
@@ -36,6 +37,15 @@ export default function App() {
         <Route path="/book" element={<Book />} />
         <Route path="/bookings" element={<MyBookings />} />
       </Route>
+
+      <Route
+        path="/artist"
+        element={
+          <ProtectedRoute>
+            <ArtistHome />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         element={

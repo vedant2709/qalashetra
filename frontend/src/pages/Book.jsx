@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth/AuthContext";
+import { payForBooking } from "../lib/pay";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Book() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,7 +62,7 @@ export default function Book() {
         packageId: sel.packageId,
         quantity: sel.quantity,
       }));
-      await api.createBooking({
+      const { booking } = await api.createBooking({
         occasion,
         guestCount: Number(guestCount),
         eventDate,
@@ -67,6 +70,17 @@ export default function Book() {
         contactPreference,
         items,
       });
+
+      // "Pay now" → open Razorpay. If cancelled/failed, the booking is still
+      // saved (as a lead) and can be paid later from My Bookings.
+      if (contactPreference === "pay") {
+        try {
+          await payForBooking(booking._id, user);
+        } catch {
+          navigate("/bookings");
+          return;
+        }
+      }
       navigate("/bookings");
     } catch (e) {
       setError(e.message);

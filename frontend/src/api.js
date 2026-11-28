@@ -60,6 +60,9 @@ export const api = {
   createBooking: (body) => request("/api/bookings", { method: "POST", body }),
   myBookings: () => request("/api/bookings/me"),
   getBooking: (id) => request(`/api/bookings/${id}`),
+  // payments
+  createOrder: (bookingId) => request("/api/payments/order", { method: "POST", body: { bookingId } }),
+  verifyPayment: (data) => request("/api/payments/verify", { method: "POST", body: data }),
   // admin
   adminBookings: (status) =>
     request(`/api/admin/bookings${status ? `?status=${status}` : ""}`),

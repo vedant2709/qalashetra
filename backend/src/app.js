@@ -7,6 +7,7 @@ import { doubleCsrf } from "csrf-csrf";
 import authRoutes from "./modules/auth/auth.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
+import paymentRoutes from "./modules/payment/payment.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { CATALOG, OCCASIONS } from "./config/catalog.js";
@@ -50,6 +51,7 @@ app.get("/api/catalog", (req, res) => {
 app.use("/api/auth", authLimiter, doubleCsrfProtection, authRoutes);
 app.use("/api/bookings", doubleCsrfProtection, bookingRoutes);
 app.use("/api/admin", doubleCsrfProtection, adminRoutes);
+app.use("/api/payments", doubleCsrfProtection, paymentRoutes);
 
 app.use(notFound);                  // no route matched → JSON 404
 app.use(errorHandler);              // MUST be last — after all routes

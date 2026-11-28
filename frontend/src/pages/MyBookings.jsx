@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth/AuthContext";
+import { payForBooking } from "../lib/pay";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -50,15 +52,34 @@ const CLIENT_STATUS = {
 };
 
 export default function MyBookings() {
+  const { user } = useAuth();
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
+  const [payingId, setPayingId] = useState(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .myBookings()
       .then((d) => setBookings(d.bookings))
       .catch((e) => setError(e.message));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handlePay = async (id) => {
+    setPayingId(id);
+    setError("");
+    try {
+      await payForBooking(id, user);
+      load(); // refresh — booking is now "Confirmed"
+    } catch (e) {
+      if (e.message !== "Payment cancelled") setError(e.message);
+    } finally {
+      setPayingId(null);
+    }
+  };
 
   if (error) return <div className="text-on-error-container">{error}</div>;
   if (!bookings) return <div className="text-on-surface-variant">Loading…</div>;
@@ -121,6 +142,16 @@ export default function MyBookings() {
                 </span>
                 <span>{s.note(b)}</span>
               </div>
+
+              {b.status === "requested" && b.contactPreference === "pay" && (
+                <button
+                  onClick={() => handlePay(b._id)}
+                  disabled={payingId === b._id}
+                  className="btn-primary w-full mt-3 py-2.5"
+                >
+                  {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(b.totalPrice)} now`}
+                </button>
+              )}
 
               <div className="mt-3 flex items-center justify-between border-t border-outline-variant/30 pt-3">
                 <span className="font-body-sm text-body-sm text-on-surface-variant">Total</span>
