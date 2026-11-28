@@ -6,6 +6,7 @@ import rateLimit from "express-rate-limit";
 import { doubleCsrf } from "csrf-csrf";
 import authRoutes from "./modules/auth/auth.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 const app = express();
@@ -42,6 +43,7 @@ app.get("/api/health", (req, res) => {
 // --- Routes (csrf guard applies to state-changing requests; it skips GET/HEAD) ---
 app.use("/api/auth", authLimiter, doubleCsrfProtection, authRoutes);
 app.use("/api/bookings", doubleCsrfProtection, bookingRoutes);
+app.use("/api/admin", doubleCsrfProtection, adminRoutes);
 
 app.use(notFound);                  // no route matched → JSON 404
 app.use(errorHandler);              // MUST be last — after all routes

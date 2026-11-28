@@ -1,0 +1,52 @@
+import * as adminService from "./admin.service.js";
+import { listQuerySchema } from "./admin.validation.js";
+
+export const listBookings = async (req, res, next) => {
+    try {
+        // Validate query params here (Express 5 req.query is read-only)
+        const parsed = listQuerySchema.safeParse(req.query);
+        if (!parsed.success) {
+            const e = new Error(parsed.error.issues.map((i) => i.message).join(", "));
+            e.statusCode = 400;
+            throw e;
+        }
+        const bookings = await adminService.listBookings(parsed.data);
+        res.json({ bookings });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const listLeads = async (req, res, next) => {
+    try {
+        res.json({ leads: await adminService.listLeads() });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const listArtists = async (req, res, next) => {
+    try {
+        res.json({ artists: await adminService.listArtists() });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const assignArtists = async (req, res, next) => {
+    try {
+        const booking = await adminService.assignArtists(req.params.id, req.body.artistIds);
+        res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateStatus = async (req, res, next) => {
+    try {
+        const booking = await adminService.updateStatus(req.params.id, req.body.status);
+        res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};

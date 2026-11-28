@@ -1,0 +1,20 @@
+import express from "express";
+import protect from "../../middleware/protect.js";
+import authorize from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
+import { assignSchema, statusSchema } from "./admin.validation.js";
+import * as admin from "./admin.controller.js";
+
+const router = express.Router();
+
+// Every admin route: must be logged in AND an admin
+router.use(protect, authorize("admin"));
+
+router.get("/bookings", admin.listBookings);   // Request Queue (?status=requested)
+router.get("/leads", admin.listLeads);          // unpaid warm leads
+router.get("/artists", admin.listArtists);      // assignable artists
+
+router.patch("/bookings/:id/assign", validate(assignSchema), admin.assignArtists);
+router.patch("/bookings/:id/status", validate(statusSchema), admin.updateStatus);
+
+export default router;

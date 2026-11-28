@@ -79,6 +79,7 @@ const bookingSchema = new mongoose.Schema(
 
         // Filled by admin on the Assign screen (artists are Users with role "artist")
         assignedArtists: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+        assignedAt: { type: Date }, // set when an artist is assigned
 
         // Free-text for custom requests / the "Custom Quote" escape hatch
         notes: { type: String, trim: true, maxlength: 1000 },

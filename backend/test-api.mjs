@@ -6,7 +6,13 @@
  *
  * It manages the cookie jar + CSRF token automatically, then exercises every
  * endpoint with valid AND invalid inputs and prints a pass/fail verdict.
+ *
+ * Admin tests connect to Mongo directly to PROMOTE a freshly-registered user
+ * to admin (admins can't be created via public signup).
  */
+import "dotenv/config";
+import mongoose from "mongoose";
+import User from "./src/models/User.js";
 
 const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
 
@@ -71,6 +77,33 @@ async function registerClient(role) {
         csrf, body: { name: "Client", email: uniqueEmail(), password: "secret123", ...(role ? { role } : {}) },
     });
     return jar;
+}
+
+// Richer variant: also returns the created user object + email
+async function registerUser(role) {
+    const jar = new Jar();
+    const csrf = await csrfFor(jar);
+    const email = uniqueEmail();
+    const r = await req(jar, "POST", "/api/auth/register", {
+        csrf, body: { name: "U", email, password: "secret123", ...(role ? { role } : {}) },
+    });
+    return { jar, email, user: r.data.user };
+}
+
+// Promote a user to admin directly in Mongo (no public admin signup)
+let dbConnected = false;
+async function promoteToAdmin(email) {
+    if (!dbConnected) {
+        await mongoose.connect(process.env.MONGO_URI);
+        dbConnected = true;
+    }
+    await User.updateOne({ email }, { $set: { role: "admin" } });
+}
+
+async function registerAdmin() {
+    const { jar, email } = await registerUser();
+    await promoteToAdmin(email);
+    return jar; // protect re-reads role from DB, so this session is now admin
 }
 
 // ---------- test runner ----------
@@ -539,6 +572,139 @@ async function run() {
         );
     });
 
+    console.log("\n── Admin: queue, artists, assign, status ──");
+
+    await test("non-admin (client) hitting /api/admin → 403", async () => {
+        const client = await registerClient();
+        const r = await req(client, "GET", "/api/admin/bookings");
+        eq(r.status, 403, "status");
+    });
+
+    await test("unauthenticated hitting /api/admin → 401", async () => {
+        const r = await req(new Jar(), "GET", "/api/admin/bookings");
+        eq(r.status, 401, "status");
+    });
+
+    await test("admin lists queue (?status=requested)", async () => {
+        const admin = await registerAdmin();
+        const r = await req(admin, "GET", "/api/admin/bookings?status=requested");
+        eq(r.status, 200, "status");
+        assert(Array.isArray(r.data.bookings), "bookings array");
+        assert(r.data.bookings.every((b) => b.status === "requested"), "all requested");
+    });
+
+    await test("admin lists artists only (no password)", async () => {
+        await registerUser("artist"); // ensure at least one artist exists
+        const admin = await registerAdmin();
+        const r = await req(admin, "GET", "/api/admin/artists");
+        eq(r.status, 200, "status");
+        assert(r.data.artists.every((a) => a.role === "artist"), "all artists");
+        assert(r.data.artists.every((a) => !("password" in a)), "no password field");
+    });
+
+    await test("admin assigns artist → 200, status assigned, assignedAt set", async () => {
+        const admin = await registerAdmin();
+        const artist = await registerUser("artist");
+
+        // a client makes a booking
+        const client = await registerClient();
+        let csrf = await csrfFor(client);
+        const created = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "wedding", guestCount: 50, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        const id = created.data.booking._id;
+
+        csrf = await csrfFor(admin);
+        const r = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, {
+            csrf, body: { artistIds: [artist.user.id] },
+        });
+        eq(r.status, 200, "status");
+        eq(r.data.booking.status, "assigned", "booking.status");
+        assert(r.data.booking.assignedAt, "assignedAt should be set");
+        assert(r.data.booking.assignedArtists.includes(artist.user.id), "artist in assignedArtists");
+    });
+
+    await test("assign non-artist user id → 400", async () => {
+        const admin = await registerAdmin();
+        const client = await registerUser(); // role: client, not artist
+
+        const bookingOwner = await registerClient();
+        let csrf = await csrfFor(bookingOwner);
+        const created = await req(bookingOwner, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "nailart", packageId: "upto_5" }] },
+        });
+        const id = created.data.booking._id;
+
+        csrf = await csrfFor(admin);
+        const r = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, {
+            csrf, body: { artistIds: [client.user.id] },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("assign to a paid booking → 409; illegal status transition → 409", async () => {
+        const admin = await registerAdmin();
+        const artist = await registerUser("artist");
+        const client = await registerClient();
+
+        let csrf = await csrfFor(client);
+        const created = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "corporate", guestCount: 80, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
+        });
+        const id = created.data.booking._id;
+
+        // assign → then move to paid
+        csrf = await csrfFor(admin);
+        await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, { csrf, body: { artistIds: [artist.user.id] } });
+        csrf = await csrfFor(admin);
+        const paid = await req(admin, "PATCH", `/api/admin/bookings/${id}/status`, { csrf, body: { status: "paid" } });
+        eq(paid.status, 200, "assigned→paid ok");
+
+        // re-assigning a paid booking is not allowed
+        csrf = await csrfFor(admin);
+        const reassign = await req(admin, "PATCH", `/api/admin/bookings/${id}/assign`, { csrf, body: { artistIds: [artist.user.id] } });
+        eq(reassign.status, 409, "assign on paid → 409");
+
+        // illegal transition paid→assigned
+        csrf = await csrfFor(admin);
+        const bad = await req(admin, "PATCH", `/api/admin/bookings/${id}/status`, { csrf, body: { status: "assigned" } });
+        eq(bad.status, 409, "illegal transition → 409");
+    });
+
+    await test("admin leads = requested + whatsapp/callback only", async () => {
+        const admin = await registerAdmin();
+
+        // one 'callback' lead and one 'pay' booking
+        const leadClient = await registerClient();
+        let csrf = await csrfFor(leadClient);
+        await req(leadClient, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(), contactPreference: "callback",
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        const payClient = await registerClient();
+        csrf = await csrfFor(payClient);
+        await req(payClient, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(), contactPreference: "pay",
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+
+        const r = await req(admin, "GET", "/api/admin/leads");
+        eq(r.status, 200, "status");
+        assert(r.data.leads.every((b) => b.status === "requested"), "all requested");
+        assert(r.data.leads.every((b) => ["whatsapp", "callback"].includes(b.contactPreference)), "no 'pay' in leads");
+    });
+
+    await test("admin assign without csrf → 403", async () => {
+        const admin = await registerAdmin();
+        const r = await req(admin, "PATCH", "/api/admin/bookings/000000000000000000000000/assign", {
+            body: { artistIds: ["000000000000000000000000"] },
+        });
+        eq(r.status, 403, "status (csrf missing)");
+    });
+
     // ---------- verdict ----------
     const pass = results.filter((r) => r.state === "pass").length;
     const fail = results.filter((r) => r.state === "fail").length;
@@ -563,6 +729,7 @@ async function run() {
         console.log(`${C.r}❌ NOT good to go — ${fail} core test(s) failed. See ✗ above.${C.x}`);
     }
     console.log();
+    if (dbConnected) await mongoose.disconnect().catch(() => {});
     process.exit(fail === 0 ? 0 : 1);
 }
 
