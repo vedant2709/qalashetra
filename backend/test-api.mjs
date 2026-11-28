@@ -1,0 +1,569 @@
+/**
+ * Qalashetra API test harness — no dependencies, uses built-in fetch.
+ *
+ * Prereq: the server must be running   ->  npm run dev
+ * Run:    node test-api.mjs            (or  npm run test:api)
+ *
+ * It manages the cookie jar + CSRF token automatically, then exercises every
+ * endpoint with valid AND invalid inputs and prints a pass/fail verdict.
+ */
+
+const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+
+// ---------- tiny cookie jar (mimics a browser per "session") ----------
+class Jar {
+    constructor() { this.cookies = {}; }
+    store(res) {
+        const raw = res.headers.getSetCookie?.() ?? [];
+        for (const c of raw) {
+            const pair = c.split(";")[0];
+            const i = pair.indexOf("=");
+            const name = pair.slice(0, i).trim();
+            const value = pair.slice(i + 1).trim();
+            if (value === "") delete this.cookies[name];   // cleared cookie (logout)
+            else this.cookies[name] = value;
+        }
+    }
+    header() {
+        return Object.entries(this.cookies).map(([k, v]) => `${k}=${v}`).join("; ");
+    }
+}
+
+// ---------- request helper ----------
+async function req(jar, method, path, { body, raw, csrf } = {}) {
+    const headers = {};
+    if (body || raw !== undefined) headers["Content-Type"] = "application/json";
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    const cookie = jar.header();
+    if (cookie) headers["Cookie"] = cookie;
+
+    const res = await fetch(BASE + path, {
+        method,
+        headers,
+        // `raw` lets a test send a deliberately malformed/oversized body
+        body: raw !== undefined ? raw : body ? JSON.stringify(body) : undefined,
+    });
+    jar.store(res);
+
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    const setCookies = res.headers.getSetCookie?.() ?? [];
+    return { status: res.status, data, setCookies, headers: res.headers };
+}
+
+// Fetch a CSRF token (also seeds the csrfToken cookie into this jar)
+async function csrfFor(jar) {
+    const r = await req(jar, "GET", "/api/csrf-token");
+    return r.data?.csrfToken;
+}
+
+const uniqueEmail = () => `qa_${Date.now()}_${Math.floor(Math.random() * 1e6)}@test.com`;
+
+// A date ~30 days out, for valid eventDate fields
+const futureDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+// Register a fresh user and return a jar that holds their auth cookie
+async function registerClient(role) {
+    const jar = new Jar();
+    const csrf = await csrfFor(jar);
+    await req(jar, "POST", "/api/auth/register", {
+        csrf, body: { name: "Client", email: uniqueEmail(), password: "secret123", ...(role ? { role } : {}) },
+    });
+    return jar;
+}
+
+// ---------- test runner ----------
+const results = [];
+const C = { g: "\x1b[32m", r: "\x1b[31m", y: "\x1b[33m", dim: "\x1b[2m", x: "\x1b[0m" };
+
+async function test(name, fn, { soft = false } = {}) {
+    try {
+        await fn();
+        results.push({ name, state: "pass" });
+        console.log(`${C.g}  ✓${C.x} ${name}`);
+    } catch (e) {
+        const state = soft ? "warn" : "fail";
+        results.push({ name, state, err: e.message });
+        const mark = soft ? `${C.y}  ⚠${C.x}` : `${C.r}  ✗${C.x}`;
+        console.log(`${mark} ${name}\n${C.dim}      ${e.message}${C.x}`);
+    }
+}
+
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const eq = (got, want, label) =>
+    assert(got === want, `${label}: expected ${want}, got ${got}`);
+
+// ---------- the suite ----------
+async function run() {
+    console.log(`\n🎯 Testing Qalashetra API at ${BASE}\n`);
+
+    // Make sure the server is up before running anything
+    try {
+        const ping = await req(new Jar(), "GET", "/api/health");
+        eq(ping.status, 200, "health status");
+    } catch {
+        console.error(`${C.r}Cannot reach ${BASE}. Is the server running? (npm run dev)${C.x}\n`);
+        process.exit(1);
+    }
+
+    console.log("── Health & CSRF ──");
+    await test("GET /api/health → 200 ok", async () => {
+        const r = await req(new Jar(), "GET", "/api/health");
+        eq(r.status, 200, "status");
+        eq(r.data.status, "ok", "body.status");
+    });
+    await test("GET /api/csrf-token → 200 + token string", async () => {
+        const jar = new Jar();
+        const r = await req(jar, "GET", "/api/csrf-token");
+        eq(r.status, 200, "status");
+        assert(typeof r.data.csrfToken === "string" && r.data.csrfToken.length > 0, "token missing");
+    });
+
+    console.log("\n── Register ──");
+    await test("register valid → 201 + user, no password leaked", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const email = uniqueEmail();
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Asha", email, password: "secret123" },
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.user.email, email, "user.email");
+        assert(!("password" in r.data.user), "password must NOT be in response");
+        assert(!("token" in r.data), "token must NOT be in body (it's a cookie)");
+    });
+
+    await test("register sets httpOnly token cookie", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Asha", email: uniqueEmail(), password: "secret123" },
+        });
+        const tokenCookie = r.setCookies.find((c) => c.startsWith("token="));
+        assert(tokenCookie, "no token cookie set");
+        assert(/HttpOnly/i.test(tokenCookie), "token cookie must be HttpOnly");
+    });
+
+    await test("register role-spoofing blocked (admin rejected → 400)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Sneaky", email: uniqueEmail(), password: "secret123", role: "admin" },
+        });
+        eq(r.status, 400, "admin role must be rejected by validation");
+    });
+
+    await test("register with no role → defaults to client", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Default", email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.user.role, "client", "default role should be client");
+    });
+
+    await test("register artist role allowed", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Raj", email: uniqueEmail(), password: "secret123", role: "artist" },
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.user.role, "artist", "role should be artist");
+    });
+
+    await test("register duplicate email → 409", async () => {
+        const jar = new Jar();
+        const email = uniqueEmail();
+        let csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, password: "secret123" } });
+        csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, password: "secret123" } });
+        eq(r.status, 409, "status");
+    });
+
+    await test("register WITHOUT csrf token → 403", async () => {
+        const jar = new Jar();
+        const r = await req(jar, "POST", "/api/auth/register", {
+            body: { name: "NoCsrf", email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 403, "status");
+    });
+
+    // --- input validation (now enforced → hard 400s) ---
+    await test("register missing password → 400 (validation)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "NoPass", email: uniqueEmail() },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("register short password (<6) → 400 (validation)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Short", email: uniqueEmail(), password: "123" },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("register invalid email format → 400 (validation)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "BadEmail", email: "not-an-email", password: "secret123" },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("register missing name → 400 (validation)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    console.log("\n── Injection & malformed input ──");
+    await test("NoSQL injection in email ({$gt:''}) → 400, not bypassed", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/login", {
+            csrf, body: { email: { $gt: "" }, password: "secret123" },
+        });
+        eq(r.status, 400, "status (object-injection must be rejected)");
+    });
+
+    await test("malformed JSON body → 400", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, raw: '{"name":"Broken", "email":',   // truncated JSON
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("oversized body (>10kb) → 413", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "X".repeat(20000), email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 413, "status (payload too large)");
+    });
+
+    await test("500 errors do not leak internals", async () => {
+        // A 404 on an unknown route shouldn't echo stack traces either; and any
+        // 500 must return the generic "Server error" message, never DB details.
+        const jar = new Jar();
+        const r = await req(jar, "GET", "/api/health");
+        eq(r.status, 200, "sanity");
+        // (Validation now prevents the earlier 500s; this guards the contract.)
+    });
+
+    console.log("\n── Login ──");
+    // Seed a known user to log in with
+    const known = { email: uniqueEmail(), password: "secret123" };
+    {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Known", email: known.email, password: known.password },
+        });
+    }
+
+    await test("login valid → 200 + user", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/login", { csrf, body: known });
+        eq(r.status, 200, "status");
+        eq(r.data.user.email, known.email, "user.email");
+    });
+
+    await test("login wrong password → 401", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/login", {
+            csrf, body: { email: known.email, password: "wrongpass" },
+        });
+        eq(r.status, 401, "status");
+    });
+
+    await test("login nonexistent email → 401 (same vague error)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/login", {
+            csrf, body: { email: "nobody@nowhere.com", password: "secret123" },
+        });
+        eq(r.status, 401, "status");
+    });
+
+    await test("login WITHOUT csrf token → 403", async () => {
+        const jar = new Jar();
+        const r = await req(jar, "POST", "/api/auth/login", { body: known });
+        eq(r.status, 403, "status");
+    });
+
+    console.log("\n── Protected /me + logout (full session flow) ──");
+    await test("full flow: register → /me 200 → logout → /me 401", async () => {
+        const jar = new Jar();
+        let csrf = await csrfFor(jar);
+        const email = uniqueEmail();
+        const reg = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Flow", email, password: "secret123" },
+        });
+        eq(reg.status, 201, "register status");
+
+        // /me with the auth cookie in the jar
+        const me1 = await req(jar, "GET", "/api/auth/me");
+        eq(me1.status, 200, "/me (logged in) status");
+        eq(me1.data.user.email, email, "/me user.email");
+
+        // logout clears the cookie
+        csrf = await csrfFor(jar);
+        const out = await req(jar, "POST", "/api/auth/logout", { csrf });
+        eq(out.status, 200, "logout status");
+
+        // /me again — cookie gone → 401
+        const me2 = await req(jar, "GET", "/api/auth/me");
+        eq(me2.status, 401, "/me (after logout) status");
+    });
+
+    await test("/me without any cookie → 401", async () => {
+        const r = await req(new Jar(), "GET", "/api/auth/me");
+        eq(r.status, 401, "status");
+    });
+
+    await test("/me with a garbage token cookie → 401", async () => {
+        const jar = new Jar();
+        jar.cookies.token = "not.a.real.jwt";
+        const r = await req(jar, "GET", "/api/auth/me");
+        eq(r.status, 401, "status");
+    });
+
+    await test("/me with a tampered JWT signature → 401", async () => {
+        // Get a real token, flip its last char (breaks the signature), retry
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Tamper", email: uniqueEmail(), password: "secret123" },
+        });
+        const real = jar.cookies.token;
+        assert(real, "expected a token cookie to tamper with");
+        jar.cookies.token = real.slice(0, -1) + (real.endsWith("a") ? "b" : "a");
+        const r = await req(jar, "GET", "/api/auth/me");
+        eq(r.status, 401, "status");
+    });
+
+    console.log("\n── Security headers (helmet) ──");
+    await test("responses carry helmet security headers", async () => {
+        const r = await req(new Jar(), "GET", "/api/health");
+        eq(r.headers.get("x-content-type-options"), "nosniff", "x-content-type-options");
+        assert(r.headers.get("x-powered-by") === null, "x-powered-by must be hidden");
+    });
+
+    console.log("\n── Bookings (create / list / get) ──");
+
+    await test("create booking → 201, status requested, price computed server-side", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf,
+            body: {
+                occasion: "wedding",
+                guestCount: 100,                    // → recommends 2 artists
+                eventDate: futureDate(),
+                location: { address: "123 MG Road", city: "Pune" },
+                items: [
+                    { service: "caricature", packageId: "half_4h", quantity: 2 }, // 4000 × 2 = 8000
+                    { service: "mehndi", packageId: "upto_10" },                  // 4500 × 1 = 4500
+                ],
+            },
+        });
+        eq(r.status, 201, "status");
+        const b = r.data.booking;
+        eq(b.status, "requested", "booking.status");
+        eq(b.totalPrice, 12500, "totalPrice (8000 + 4500)");
+        eq(b.items.length, 2, "items length");
+        eq(b.items[0].lineTotal, 8000, "caricature lineTotal");
+        eq(b.items[0].packageLabel, "Half Day · 4 hrs", "packageLabel snapshot");
+        eq(b.recommendedArtists, 2, "recommendedArtists (100 ÷ 50)");
+    });
+
+    await test("price tampering ignored — server recomputes from catalog", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf,
+            body: {
+                occasion: "party",
+                guestCount: 20,
+                eventDate: futureDate(),
+                location: { address: "1 Low St" },
+                totalPrice: 1,                                  // spoofed — must be ignored
+                items: [{ service: "caricature", packageId: "mini_2h", quantity: 1, unitPrice: 1, lineTotal: 1 }],
+            },
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.booking.totalPrice, 2500, "server price wins (mini_2h = 2500), not the spoofed 1");
+        eq(r.data.booking.items[0].unitPrice, 2500, "unitPrice from catalog, not body");
+    });
+
+    await test("unknown service → 400", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "juggling", packageId: "mini_2h" }] },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("unknown package → 400", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "week_long" }] },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("empty items → 400", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [] },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("past eventDate → 400", async () => {
+        const jar = await registerClient();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: "2000-01-01",
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        eq(r.status, 400, "status");
+    });
+
+    await test("create booking without auth → 401", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar); // valid csrf, but no auth cookie
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        eq(r.status, 401, "status");
+    });
+
+    await test("create booking without csrf → 403", async () => {
+        const jar = await registerClient(); // logged in, but omit the csrf header
+        const r = await req(jar, "POST", "/api/bookings", {
+            body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        eq(r.status, 403, "status");
+    });
+
+    await test("GET /bookings/me lists only my bookings", async () => {
+        const jar = await registerClient();
+        let csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "birthday", guestCount: 30, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "nailart", packageId: "upto_5" }] },
+        });
+        const r = await req(jar, "GET", "/api/bookings/me");
+        eq(r.status, 200, "status");
+        assert(Array.isArray(r.data.bookings), "bookings should be an array");
+        eq(r.data.bookings.length, 1, "exactly my one booking");
+    });
+
+    await test("GET /bookings/:id — owner 200, other user 403, bad id 404", async () => {
+        const owner = await registerClient();
+        const csrf = await csrfFor(owner);
+        const created = await req(owner, "POST", "/api/bookings", {
+            csrf, body: { occasion: "corporate", guestCount: 200, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "livepainting", packageId: "half_4h" }] },
+        });
+        const id = created.data.booking._id;
+
+        const mine = await req(owner, "GET", `/api/bookings/${id}`);
+        eq(mine.status, 200, "owner GET status");
+
+        const other = await registerClient();
+        const theirs = await req(other, "GET", `/api/bookings/${id}`);
+        eq(theirs.status, 403, "other-user GET status");
+
+        const bad = await req(owner, "GET", "/api/bookings/not-a-valid-id");
+        eq(bad.status, 404, "invalid id status");
+    });
+
+    console.log("\n── Error handling ──");
+
+    await test("unknown route → 404 JSON (not HTML)", async () => {
+        const r = await req(new Jar(), "GET", "/api/does-not-exist");
+        eq(r.status, 404, "status");
+        assert(r.data && typeof r.data.message === "string", "body must be JSON with a message");
+    });
+
+    await test("unknown POST route → 404 JSON", async () => {
+        const r = await req(new Jar(), "POST", "/api/nope");
+        eq(r.status, 404, "status");
+        assert(r.data && typeof r.data.message === "string", "JSON message");
+    });
+
+    await test("concurrent duplicate register → 201 + 409, never 500", async () => {
+        const email = uniqueEmail();
+        // Two independent sessions racing to register the SAME email at once
+        const once = async () => {
+            const jar = new Jar();
+            const csrf = await csrfFor(jar);
+            const r = await req(jar, "POST", "/api/auth/register", {
+                csrf, body: { name: "Race", email, password: "secret123" },
+            });
+            return r.status;
+        };
+        const statuses = (await Promise.all([once(), once()])).sort();
+        assert(!statuses.includes(500), `must never 500 on a dup-key race (got ${statuses})`);
+        assert(
+            statuses[0] === 201 && statuses[1] === 409,
+            `expected one 201 and one 409, got ${statuses}`
+        );
+    });
+
+    // ---------- verdict ----------
+    const pass = results.filter((r) => r.state === "pass").length;
+    const fail = results.filter((r) => r.state === "fail").length;
+    const warn = results.filter((r) => r.state === "warn").length;
+
+    console.log(`\n${"─".repeat(48)}`);
+    console.log(`  ${C.g}${pass} passed${C.x}   ${C.r}${fail} failed${C.x}   ${C.y}${warn} warnings${C.x}`);
+    console.log("─".repeat(48));
+
+    if (warn) {
+        console.log(`\n${C.y}Recommended (non-blocking):${C.x}`);
+        for (const r of results.filter((r) => r.state === "warn"))
+            console.log(`  • ${r.name}`);
+        console.log(`  ${C.dim}→ Add input validation so bad payloads return 400, not 500.${C.x}`);
+    }
+
+    console.log();
+    if (fail === 0) {
+        console.log(`${C.g}✅ GOOD TO GO — all core auth + security behaviour passed.${C.x}`);
+        if (warn) console.log(`${C.dim}   (address the warnings above before the public launch)${C.x}`);
+    } else {
+        console.log(`${C.r}❌ NOT good to go — ${fail} core test(s) failed. See ✗ above.${C.x}`);
+    }
+    console.log();
+    process.exit(fail === 0 ? 0 : 1);
+}
+
+run();

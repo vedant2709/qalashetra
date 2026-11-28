@@ -1,0 +1,49 @@
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import { doubleCsrf } from "csrf-csrf";
+import authRoutes from "./modules/auth/auth.routes.js";
+import bookingRoutes from "./modules/booking/booking.routes.js";
+import notFound from "./middleware/notFound.js";
+import errorHandler from "./middleware/errorHandler.js";
+const app = express();
+const isProd = process.env.NODE_ENV === "production";
+
+// --- Global middleware ---
+app.use(helmet());          // secure HTTP headers (CSP, nosniff, hides X-Powered-By, etc.)
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));   // exact frontend URL — "*" is rejected when credentials:true
+app.use(express.json({ limit: "10kb" }));   // parse JSON bodies, cap size to block large-payload DoS
+app.use(cookieParser());
+
+// --- CSRF (double-submit) ---
+const { doubleCsrfProtection, generateCsrfToken } = doubleCsrf({
+    getSecret: () => process.env.CSRF_SECRET,
+    getSessionIdentifier: () => "",                      // required in v4 — constant: stateless app, no per-session binding yet
+    cookieName: "csrfToken",
+    cookieOptions: { sameSite: isProd ? "none" : "lax", secure: isProd }, // NOT httpOnly
+    getCsrfTokenFromRequest: (req) => req.headers["x-csrf-token"],         // renamed from getTokenFromRequest in v4
+});
+
+// Frontend calls this once to get a token before any POST/PUT/DELETE
+app.get("/api/csrf-token", (req, res) => {
+    res.json({ csrfToken: generateCsrfToken(req, res) });
+});
+
+// --- Brute-force limit on auth ---
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }); // 100 req / 15 min per IP
+
+// --- Health check route ---
+app.get("/api/health", (req, res) => {
+    res.json({ status: "ok", message: "Server is running 🎨" });
+});
+
+// --- Routes (csrf guard applies to state-changing requests; it skips GET/HEAD) ---
+app.use("/api/auth", authLimiter, doubleCsrfProtection, authRoutes);
+app.use("/api/bookings", doubleCsrfProtection, bookingRoutes);
+
+app.use(notFound);                  // no route matched → JSON 404
+app.use(errorHandler);              // MUST be last — after all routes
+
+export default app;

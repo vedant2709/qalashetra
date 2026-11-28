@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalakaar — Event Artist Platform · Mockup</title>
+<style>
+  :root{
+    --bg:#f5f6fa;
+    --ink:#1a1b2e;
+    --ink-soft:#4b4d66;
+    --muted:#8a8ca3;
+    --line:#e7e8f0;
+    --primary:#5b3fd6;      /* deep violet */
+    --primary-dark:#4a30bd;
+    --primary-soft:#efeafc;
+    --gold:#e9a23b;         /* warm accent */
+    --gold-soft:#fdf3e2;
+    --green:#1a9d6e;
+    --green-soft:#e4f6ee;
+    --red:#d64545;
+    --blue:#2f72d6;
+    --blue-soft:#e6eefb;
+    --card:#ffffff;
+    --shadow:0 2px 6px rgba(26,27,46,.05),0 8px 28px rgba(26,27,46,.06);
+    --shadow-lg:0 12px 40px rgba(26,27,46,.14);
+    --radius:16px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--ink);display:flex;min-height:100vh;-webkit-font-smoothing:antialiased}
+
+  /* ---------- Sidebar nav ---------- */
+  .sidebar{width:264px;min-width:264px;background:#15162a;color:#cdd0e0;height:100vh;position:sticky;top:0;overflow-y:auto;padding:22px 0}
+  .brand{display:flex;align-items:center;gap:10px;padding:0 22px 20px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:14px}
+  .brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--primary),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:18px}
+  .brand b{color:#fff;font-size:17px;letter-spacing:.2px}
+  .brand span{display:block;font-size:11px;color:#777aa0;font-weight:500}
+  .nav-group{padding:12px 14px 4px}
+  .nav-group h4{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#6c6f94;padding:0 8px 8px;font-weight:700}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;font-size:13.5px;cursor:pointer;color:#c3c6da;transition:.15s;font-weight:500}
+  .nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+  .nav-item.active{background:var(--primary);color:#fff}
+  .nav-item .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.5}
+  .nav-note{font-size:10.5px;color:#56map;color:#585b7e;padding:10px 22px;line-height:1.5}
+
+  /* ---------- Main canvas ---------- */
+  .canvas{flex:1;padding:34px 40px 80px;overflow-x:hidden}
+  .screen{display:none;animation:fade .25s ease}
+  .screen.show{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .screen-head{margin-bottom:22px}
+  .screen-head .tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;padding:4px 10px;border-radius:20px;margin-bottom:10px}
+  .tag.client{background:var(--primary-soft);color:var(--primary)}
+  .tag.artist{background:var(--gold-soft);color:#b9781f}
+  .tag.admin{background:var(--blue-soft);color:var(--blue)}
+  .screen-head h1{font-size:23px;letter-spacing:-.3px}
+  .screen-head p{color:var(--muted);font-size:14px;margin-top:5px;max-width:620px;line-height:1.5}
+
+  /* ---------- Phone frame ---------- */
+  .phone{width:390px;background:#fff;border-radius:34px;box-shadow:var(--shadow-lg);border:9px solid #0f1021;overflow:hidden;position:relative}
+  .phone .notch{height:26px;background:#0f1021;display:flex;align-items:center;justify-content:center}
+  .phone .notch::after{content:"";width:120px;height:7px;background:#2a2c45;border-radius:10px}
+  .phone-screen{height:720px;overflow-y:auto;background:var(--bg)}
+  .statusbar{display:flex;justify-content:space-between;padding:10px 20px 4px;font-size:12px;color:var(--ink);font-weight:600}
+
+  /* ---------- Desktop frame ---------- */
+  .desktop{background:#fff;border-radius:14px;box-shadow:var(--shadow-lg);overflow:hidden;max-width:1000px;border:1px solid var(--line)}
+  .browserbar{display:flex;align-items:center;gap:7px;padding:11px 16px;background:#eceef4;border-bottom:1px solid var(--line)}
+  .browserbar i{width:11px;height:11px;border-radius:50%;background:#c9ccd8;display:block}
+  .browserbar .url{margin-left:12px;background:#fff;border-radius:7px;padding:5px 14px;font-size:12px;color:var(--muted);flex:1}
+
+  /* ---------- Generic UI atoms ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--primary);color:#fff;border:none;border-radius:11px;padding:13px 20px;font-size:14.5px;font-weight:600;cursor:pointer;font-family:var(--font);width:100%;transition:.15s}
+  .btn:hover{background:var(--primary-dark)}
+  .btn.gold{background:var(--gold)}.btn.gold:hover{filter:brightness(.95)}
+  .btn.ghost{background:#fff;color:var(--primary);border:1.5px solid var(--line)}
+  .btn.sm{width:auto;padding:9px 16px;font-size:13px;border-radius:9px}
+  .btn.dark{background:var(--ink)}
+  .input{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:13px 14px;font-size:14px;color:var(--ink);font-family:var(--font);background:#fff;margin-bottom:12px}
+  .input::placeholder{color:#b3b5c6}
+  .label{font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;display:block}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:20px}
+  .pill.wait{background:var(--gold-soft);color:#b9781f}
+  .pill.ok{background:var(--green-soft);color:var(--green)}
+  .pill.paid{background:var(--blue-soft);color:var(--blue)}
+  .pill.done{background:#eef0f6;color:var(--muted)}
+  .pill.a{background:#ece7fb;color:var(--primary)}
+  .pill.b{background:#f0f1f6;color:var(--muted)}
+  .chip{display:inline-block;padding:8px 14px;border:1.5px solid var(--line);border-radius:30px;font-size:13px;font-weight:500;cursor:pointer;background:#fff;color:var(--ink-soft)}
+  .chip.sel{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .avatar{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#b79bf0,#8a6ef0);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;flex-shrink:0}
+  .avatar.g{background:linear-gradient(135deg,#f0c48a,#e9a23b)}
+  .muted{color:var(--muted)}
+  .rupee{font-family:var(--font)}
+
+  /* phone inner padding helper */
+  .pp{padding:18px 20px}
+
+  /* subtle floating "need help" bubble — quiet on early steps */
+  .help-fab{position:absolute;right:16px;bottom:18px;z-index:5;width:46px;height:46px;border-radius:50%;background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;box-shadow:0 8px 20px rgba(0,0,0,.28);cursor:pointer}
+  .help-fab::after{content:"Help";position:absolute;right:54px;white-space:nowrap;background:#fff;color:var(--ink-soft);font-size:11px;font-weight:600;padding:4px 8px;border-radius:7px;box-shadow:var(--shadow)}
+  /* prominent assisted-booking choice buttons at the quote */
+  .btn.wa{background:#25D366}.btn.wa:hover{background:#1da851}
+  .btn.call{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+</style>
+</head>
+<body>
+
+<!-- ============ SIDEBAR ============ -->
+<nav class="sidebar">
+  <div class="brand">
+    <div class="logo">K</div>
+    <div><b>Kalakaar</b><span>Event Artist Platform</span></div>
+  </div>
+
+  <div class="nav-group">
+    <h4>Client — the host</h4>
+    <div class="nav-item active" data-s="c-landing"><span class="dot"></span>Landing page</div>
+    <div class="nav-item" data-s="c-auth"><span class="dot"></span>Sign up / Login</div>
+    <div class="nav-item" data-s="c-book1"><span class="dot"></span>Book — one smart page</div>
+    <div class="nav-item" data-s="c-packages"><span class="dot"></span>Package styles · internal ref</div>
+    <div class="nav-item" data-s="c-suggest"><span class="dot"></span>Let Us Suggest (AI)</div>
+    <div class="nav-item" data-s="c-confirm"><span class="dot"></span>Review &amp; Confirm</div>
+    <div class="nav-item" data-s="c-pay"><span class="dot"></span>Payment (Razorpay)</div>
+    <div class="nav-item" data-s="c-callback"><span class="dot"></span>Callback / WhatsApp</div>
+    <div class="nav-item" data-s="c-done"><span class="dot"></span>Booking Confirmed</div>
+    <div class="nav-item" data-s="c-dash"><span class="dot"></span>My Bookings</div>
+  </div>
+
+  <div class="nav-group">
+    <h4>Artist — the supply</h4>
+    <div class="nav-item" data-s="a-auth"><span class="dot"></span>Artist Onboarding</div>
+    <div class="nav-item" data-s="a-dash"><span class="dot"></span>Artist Dashboard</div>
+    <div class="nav-item" data-s="a-profile"><span class="dot"></span>Profile &amp; Portfolio</div>
+  </div>
+
+  <div class="nav-group">
+    <h4>Admin — you</h4>
+    <div class="nav-item" data-s="ad-leads"><span class="dot"></span>Leads to follow up</div>
+    <div class="nav-item" data-s="ad-queue"><span class="dot"></span>Request Queue</div>
+    <div class="nav-item" data-s="ad-assign"><span class="dot"></span>Assign Artist</div>
+    <div class="nav-item" data-s="ad-artists"><span class="dot"></span>Artist Quality Control</div>
+  </div>
+
+  <div class="nav-note">Mockup only — colors, copy &amp; data are placeholders. Brand name "Kalakaar" is a working title.</div>
+</nav>
+
+<!-- ============ CANVAS ============ -->
+<main class="canvas">
+
+  <!-- ====================== CLIENT: LANDING ====================== -->
+  <section class="screen show" id="c-landing">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Landing page</h1>
+      <p>First impression. One job: make the host feel "this is easy and safe" and get them to tap <b>Book now</b>. The guarantee is front and centre — that's our whole pitch.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <!-- hero -->
+      <div style="padding:24px 22px 30px;background:linear-gradient(160deg,#5b3fd6,#7b5cf0);color:#fff;border-radius:0 0 26px 26px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px">
+          <b style="font-size:18px">Kalakaar</b>
+          <span style="font-size:13px;opacity:.85">Login</span>
+        </div>
+        <h2 style="font-size:27px;line-height:1.25;letter-spacing:-.5px">Artists for your<br>celebration — booked<br>in minutes.</h2>
+        <p style="opacity:.9;font-size:14px;margin-top:12px;line-height:1.5">Caricature, mehndi, tattoo, nail art, live painting &amp; more. You tell us the occasion — we handle the rest.</p>
+        <button class="btn gold" style="margin-top:20px">Book an artist →</button>
+        <div style="display:flex;gap:16px;margin-top:18px;font-size:12.5px;opacity:.95">
+          <span>✓ Verified artists</span><span>✓ Fixed pricing</span><span>✓ We guarantee it</span>
+        </div>
+      </div>
+      <div class="pp">
+        <p style="font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px">Popular services</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="card" style="padding:16px"><div style="font-size:24px">🎨</div><b style="font-size:14px;display:block;margin-top:8px">Caricature</b><span class="muted" style="font-size:12px">from ₹3,000</span></div>
+          <div class="card" style="padding:16px"><div style="font-size:24px">🖌️</div><b style="font-size:14px;display:block;margin-top:8px">Mehndi</b><span class="muted" style="font-size:12px">from ₹2,500</span></div>
+          <div class="card" style="padding:16px"><div style="font-size:24px">💅</div><b style="font-size:14px;display:block;margin-top:8px">Nail Art</b><span class="muted" style="font-size:12px">from ₹1,800</span></div>
+          <div class="card" style="padding:16px"><div style="font-size:24px">🖼️</div><b style="font-size:14px;display:block;margin-top:8px">Live Painting</b><span class="muted" style="font-size:12px">from ₹5,000</span></div>
+        </div>
+        <div class="card" style="padding:18px;margin-top:18px;background:var(--gold-soft);border-color:#f3e2c4">
+          <b style="font-size:14px">🛡️ The Kalakaar Guarantee</b>
+          <p style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.5">We pick, verify and stand behind every artist. If something goes wrong, <b>we're responsible</b> — not you.</p>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: AUTH ====================== -->
+  <section class="screen" id="c-auth">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Sign up / Login</h1>
+      <p>Kept to the absolute minimum — phone + OTP style. Every extra field here is a host we lose. (Auth built with JWT + bcrypt.)</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp" style="padding-top:40px">
+        <div style="text-align:center;margin-bottom:30px">
+          <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--primary),var(--gold));display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:26px">K</div>
+          <h2 style="font-size:21px;margin-top:16px">Welcome 👋</h2>
+          <p class="muted" style="font-size:13.5px;margin-top:4px">Let's get your celebration sorted.</p>
+        </div>
+        <label class="label">Full name</label>
+        <input class="input" placeholder="e.g. Priya Sharma">
+        <label class="label">Mobile number</label>
+        <input class="input" placeholder="+91 ·····  ····">
+        <button class="btn" style="margin-top:6px">Send OTP</button>
+        <p class="muted" style="font-size:11.5px;text-align:center;margin-top:16px;line-height:1.5">By continuing you agree to our Terms.<br>We'll never share your number.</p>
+        <div style="text-align:center;margin-top:20px;font-size:13px">Are you an artist? <b style="color:var(--primary)">Join as artist</b></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: BOOK (ONE SMART PAGE) ====================== -->
+  <section class="screen" id="c-book1">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Book — one smart page (minimal clicks)</h1>
+      <p>Everything on <b>one scrolling page</b> with a <b>live price bar</b>. We ask what the client <i>knows</i> (guests) and <b>recommend the number of artists ourselves</b> — a simple guests&nbsp;÷&nbsp;ratio rule, not AI — so they never have to guess. Packages show inline per service. One "Continue" → the options sheet.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp" style="padding-bottom:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px">←</span><b style="font-size:17px">Book your artists</b></div>
+          <span class="pill ok" style="font-size:10.5px">⏱️ ~1 min</span>
+        </div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:18px">Just tap your choices — your price shows live below 👇</p>
+
+        <!-- 1 Occasion -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="background:var(--primary);color:#fff;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">1</span><b style="font-size:14px">Occasion</b></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <span class="chip sel">💍 Wedding</span><span class="chip">🎂 Birthday</span><span class="chip">🏢 Corporate</span><span class="chip">🎉 Party</span>
+        </div>
+        <input class="input" value="Sat, 20 Dec 2026" style="margin:12px 0 9px">
+        <div style="display:flex;gap:9px">
+          <input class="input" placeholder="City / area" style="margin-bottom:0">
+          <input class="input" value="150 guests" style="margin-bottom:0">
+        </div>
+        <p class="muted" style="font-size:11px;margin-top:7px">👆 Guest count is all we need — we'll size the artist team for you.</p>
+
+        <!-- 2 Services + inline packages -->
+        <div style="display:flex;align-items:center;gap:8px;margin:22px 0 10px"><span style="background:var(--primary);color:#fff;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">2</span><b style="font-size:14px">Services &amp; package</b></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <span class="chip sel">🎨 Caricature</span><span class="chip sel">🖌️ Mehndi</span><span class="chip">💅 Nail Art</span><span class="chip">🖼️ Live Painting</span>
+        </div>
+
+        <!-- inline: caricature (duration) -->
+        <div class="card" style="padding:12px;margin-top:12px;background:#faf9ff;border-color:#e7e2f8">
+          <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">🎨 Caricature — pick package &amp; count</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
+            <div class="chip" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">☕ Mini<br><span class="muted" style="font-size:10px">2h</span><br><b>₹2,500</b></div>
+            <div class="chip sel" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">🌤️ Half<br><span style="font-size:10px">4h</span><br><b>₹4,000</b></div>
+            <div class="chip" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">☀️ Full<br><span class="muted" style="font-size:10px">8h</span><br><b>₹10,000</b></div>
+          </div>
+          <div style="margin-top:9px;background:var(--green-soft);border:1px solid #c7ebda;border-radius:9px;padding:9px 10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="font-size:11.5px;color:var(--ink-soft)">For <b>150 guests</b> → we recommend <b>2 artists</b> ✅</div>
+              <span style="font-size:10.5px;color:var(--primary);font-weight:600">adjust&nbsp;▾</span>
+            </div>
+            <div class="muted" style="font-size:10px;margin-top:3px">Right-sized so your guests don't wait in line. (150 ÷ 50 per artist)</div>
+          </div>
+        </div>
+
+        <!-- inline: mehndi (people) -->
+        <div class="card" style="padding:12px;margin-top:10px;background:#faf9ff;border-color:#e7e2f8">
+          <div style="font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:8px">🖌️ Mehndi — pick package</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
+            <div class="chip" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">👤 Upto&nbsp;5<br><b>₹2,500</b></div>
+            <div class="chip" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">👥 Upto&nbsp;10<br><b>₹4,500</b></div>
+            <div class="chip sel" style="padding:9px 3px;text-align:center;border-radius:11px;font-size:11px">💍 Bridal<br><b>₹8,000</b></div>
+          </div>
+          <div style="margin-top:8px;background:var(--green-soft);border:1px solid #c7ebda;border-radius:9px;padding:8px 10px;font-size:11.5px;color:var(--ink-soft)">We recommend <b>1 artist</b> for the bride + close family ✅ <span style="color:var(--primary);font-weight:600;float:right">adjust&nbsp;▾</span></div>
+          <div class="muted" style="font-size:10px;margin-top:6px">↑ Different service = different package &amp; staffing rule, <b>same tap action</b>.</div>
+        </div>
+
+        <!-- 3 details -->
+        <div style="display:flex;align-items:center;gap:8px;margin:22px 0 10px"><span style="background:var(--primary);color:#fff;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">3</span><b style="font-size:14px">Your details</b></div>
+        <div style="display:flex;gap:9px">
+          <input class="input" placeholder="Your name" style="margin-bottom:0">
+          <input class="input" placeholder="Mobile number" style="margin-bottom:0">
+        </div>
+      </div>
+
+      <!-- sticky live price bar -->
+      <div style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 -5px 16px rgba(0,0,0,.07)">
+        <div><div class="muted" style="font-size:10.5px">Total · fixed</div><b style="font-size:19px;color:var(--primary)">₹16,000</b></div>
+        <button class="btn" style="width:auto;padding:12px 24px" data-s="c-confirm">Continue →</button>
+      </div>
+    </div><div class="help-fab" style="bottom:84px">💬</div></div>
+  </section>
+
+  <!-- ====================== CLIENT: PACKAGE TYPES ====================== -->
+  <section class="screen" id="c-packages">
+    <div class="screen-head"><span class="tag admin">⚙️ Internal reference — NOT a client screen</span><h1>Package styles — the spec behind the booking page</h1>
+      <p><b>The client never sees this page.</b> It's your reference for what to load into the admin. In the real flow these cards appear <b>inline inside the single booking page</b> (see "Book — one smart page"). Each service has a <b>pricing type</b>; the cards differ per service, but the client's action is always the same: <b>tap a card, see a fixed price.</b></p></div>
+
+    <div class="card" style="padding:14px 18px;max-width:900px;margin-bottom:18px;background:var(--primary-soft);border-color:#ddd2f8;display:flex;gap:10px;align-items:center">
+      <span style="font-size:18px">💡</span><p style="font-size:13px;color:var(--ink-soft);line-height:1.5">To the client it never feels complicated — they just <b>pick a card</b>. Behind the scenes each card = <i>a label + what's included + a fixed price</i>.</p>
+    </div>
+
+    <div style="max-width:900px;display:grid;gap:16px">
+
+      <!-- TYPE A -->
+      <div class="card" style="padding:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="pill a">Type A</span><b style="font-size:15px">By Duration ⏱️</b></div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:14px">For time-based work — <b>Caricature, Live Painting, Live Act</b></p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">☕<br><b style="font-size:13px">Mini</b><div class="muted" style="font-size:11px">2 hrs</div><b style="font-size:14px;color:var(--primary)">₹2,500</b></div>
+          <div style="border:1.5px solid var(--primary);background:var(--primary-soft);border-radius:12px;padding:14px;text-align:center">🌤️<br><b style="font-size:13px">Half Day</b><div class="muted" style="font-size:11px">4 hrs</div><b style="font-size:14px;color:var(--primary)">₹4,000</b></div>
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">☀️<br><b style="font-size:13px">Full Day</b><div class="muted" style="font-size:11px">8 hrs</div><b style="font-size:14px;color:var(--primary)">₹10,000</b></div>
+        </div>
+      </div>
+
+      <!-- TYPE B -->
+      <div class="card" style="padding:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="pill a">Type B</span><b style="font-size:15px">By Number of People 👥</b></div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:14px">For per-head work — <b>Mehndi (regular), Nail Art</b></p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">👤<br><b style="font-size:13px">Up to 5</b><div class="muted" style="font-size:11px">people</div><b style="font-size:14px;color:var(--primary)">₹2,500</b></div>
+          <div style="border:1.5px solid var(--primary);background:var(--primary-soft);border-radius:12px;padding:14px;text-align:center">👥<br><b style="font-size:13px">Up to 10</b><div class="muted" style="font-size:11px">people</div><b style="font-size:14px;color:var(--primary)">₹4,500</b></div>
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">👨‍👩‍👧<br><b style="font-size:13px">Up to 20</b><div class="muted" style="font-size:11px">people</div><b style="font-size:14px;color:var(--primary)">₹8,000</b></div>
+        </div>
+      </div>
+
+      <!-- TYPE C -->
+      <div class="card" style="padding:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="pill a">Type C</span><b style="font-size:15px">Fixed / Premium Package 💎</b></div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:14px">One special offering — <b>Bridal Mehndi, special sets</b></p>
+        <div style="border:1.5px solid var(--gold);background:var(--gold-soft);border-radius:12px;padding:16px;display:flex;justify-content:space-between;align-items:center;max-width:360px">
+          <div>💍 <b style="font-size:13.5px">Bridal Mehndi</b><div class="muted" style="font-size:11.5px">Full hands &amp; feet · intricate · ~5 hrs</div></div>
+          <b style="font-size:16px;color:#b9781f">₹8,000</b>
+        </div>
+      </div>
+
+      <!-- TYPE D -->
+      <div class="card" style="padding:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="pill a">Type D</span><b style="font-size:15px">By Size / Piece 📏</b></div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:14px">For per-item work — <b>Tattoo</b> <span class="pill b" style="font-size:10px">v2</span></p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:520px">
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">🔹<br><b style="font-size:13px">Small</b><div class="muted" style="font-size:11px">up to 3"</div><b style="font-size:14px;color:var(--primary)">₹2,000</b></div>
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">🔸<br><b style="font-size:13px">Medium</b><div class="muted" style="font-size:11px">3–6"</div><b style="font-size:14px;color:var(--primary)">₹4,000</b></div>
+          <div style="border:1.5px solid var(--line);border-radius:12px;padding:14px;text-align:center">🔶<br><b style="font-size:13px">Large</b><div class="muted" style="font-size:11px">6"+</div><b style="font-size:14px;color:var(--primary)">₹7,000</b></div>
+        </div>
+      </div>
+
+      <!-- CUSTOM -->
+      <div class="card" style="padding:20px;border:1.5px dashed var(--line);box-shadow:none">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><span class="pill b">Escape hatch</span><b style="font-size:15px">Custom Quote 📝</b></div>
+        <p class="muted" style="font-size:12.5px;margin-bottom:14px">For big/unusual events (500 guests, 5 artists, odd combos) — client describes it, <b>you set the price in admin</b>.</p>
+        <button class="btn sm ghost" style="max-width:260px">Tell us your need → we'll quote</button>
+      </div>
+
+    </div>
+
+    <p class="muted" style="font-size:12px;margin-top:16px;max-width:900px">For the 20-day MVP I'd ship <b>Type A + Type B</b> (covers caricature, live painting, mehndi, nail art), plus Type C bridal as a special case. Type D (tattoo sizes) &amp; full custom-quote can follow in v2.</p>
+  </section>
+
+  <!-- ====================== CLIENT: LET US SUGGEST (AI) ====================== -->
+  <section class="screen" id="c-suggest">
+    <div class="screen-head"><span class="tag client">Client</span><h1>“Let Us Suggest” — AI helper <span class="pill b" style="vertical-align:middle">v2 feature</span></h1>
+      <p>For hosts who don't know what they need. They describe the vibe; our built-in AI proposes services + a budget. <b>Deferred to v2</b> — shown here so you can visualise it, but not in the 20-day build.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+          <span style="font-size:20px">←</span><b style="font-size:16px">✨ Let us suggest</b>
+        </div>
+        <div class="card" style="padding:14px;background:var(--primary-soft);border-color:#ddd2f8">
+          <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.5">Tell us about your event in your own words, and we'll suggest the right artists and a budget.</p>
+        </div>
+        <textarea class="input" rows="3" style="margin-top:14px;resize:none">Intimate rooftop birthday for my wife, ~40 guests, want something artsy and memorable. Budget is flexible but sensible.</textarea>
+        <button class="btn gold">✨ Suggest for me</button>
+
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:22px 0 10px">Our suggestion</p>
+        <div class="card" style="padding:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">🎨 Caricature artist</b><span class="muted" style="font-size:13px">₹6,000</span></div>
+          <p class="muted" style="font-size:12px;margin-top:3px">Great icebreaker for 40 guests — live, fun, takeaway gifts.</p>
+        </div>
+        <div class="card" style="padding:16px;margin-top:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">🖼️ Live portrait painter</b><span class="muted" style="font-size:13px">₹8,500</span></div>
+          <p class="muted" style="font-size:12px;margin-top:3px">A keepsake painting of the couple — the "memorable" bit.</p>
+        </div>
+        <div class="card" style="padding:16px;margin-top:12px;background:var(--gold-soft);border-color:#f3e2c4;display:flex;justify-content:space-between;align-items:center">
+          <b style="font-size:14px">Suggested total</b><b style="font-size:17px">₹14,500</b>
+        </div>
+        <button class="btn" style="margin-top:14px">Use this &amp; continue →</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: REVIEW & CONFIRM ====================== -->
+  <section class="screen" id="c-confirm">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Quote — the "assisted booking" moment ⭐</h1>
+      <p>The key screen. The client now <b>knows the fixed price</b>, so here — and <i>only</i> here — we reveal human help prominently: <b>three choices</b> (pay now / WhatsApp / callback). The confident client pays; the hesitant one talks to us. The WhatsApp message is <b>pre-filled with their full requirement + price</b>, so our reply is a 2-min close, not a cold call.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><span style="font-size:20px">←</span><b style="font-size:16px">Review your booking</b></div>
+        <div class="card" style="padding:16px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="muted" style="font-size:13px">Occasion</span><b style="font-size:13.5px">Wedding Reception</b></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="muted" style="font-size:13px">Date</span><b style="font-size:13.5px">Sat, 20 Dec 2026</b></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px"><span class="muted" style="font-size:13px">Venue</span><b style="font-size:13.5px">Koregaon Park, Pune</b></div>
+          <div style="display:flex;justify-content:space-between"><span class="muted" style="font-size:13px">Services</span><b style="font-size:13.5px">2× Caricature, 1× Mehndi</b></div>
+        </div>
+        <div class="card" style="padding:16px;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px">🛡️</span>
+            <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.45">We'll assign <b>verified, top-rated artists</b> and share their profiles once confirmed.</p></div>
+        </div>
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:20px 0 10px">Price breakup</p>
+        <div class="card" style="padding:16px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:9px;font-size:13.5px"><span>Caricature · Half Day ×2</span><span>₹8,000</span></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:9px;font-size:13.5px"><span>Mehndi · Bridal ×1</span><span>₹8,000</span></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:9px;font-size:13.5px;color:var(--muted)"><span>Platform &amp; guarantee fee</span><span>included</span></div>
+          <div style="border-top:1px dashed var(--line);margin:10px 0"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Total payable</b><b style="font-size:20px;color:var(--primary)">₹16,000</b></div>
+        </div>
+
+        <!-- the three smart choices -->
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:20px 0 10px">How would you like to proceed?</p>
+        <button class="btn">✅ Pay &amp; confirm now</button>
+        <button class="btn wa" style="margin-top:10px">💬 Confirm on WhatsApp</button>
+        <button class="btn call" style="margin-top:10px">📞 Request a callback</button>
+
+        <!-- hesitation nudge -->
+        <div class="card" style="padding:12px 14px;margin-top:16px;background:var(--green-soft);border-color:#c7ebda;display:flex;gap:9px;align-items:center">
+          <span style="font-size:17px">💬</span>
+          <p style="font-size:12px;color:var(--ink-soft);line-height:1.45">Have a question? <b>Chat with us</b> — we'll guide you. Your details are already filled in, so it's quick.</p>
+        </div>
+        <p class="muted" style="font-size:10.5px;text-align:center;margin-top:12px;line-height:1.5">WhatsApp opens pre-typed: <i>"Caricature Half-Day ×2 + Mehndi, Wedding 20 Dec, ₹16,000 — please confirm."</i></p>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: CALLBACK / WHATSAPP ====================== -->
+  <section class="screen" id="c-callback">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Callback / WhatsApp confirmation</h1>
+      <p>What the hesitant client sees after tapping "Request a callback" or "Confirm on WhatsApp". They haven't paid — but we've <b>captured the lead</b>. Their request now sits in your admin as a warm lead to close. No visitor is wasted.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div style="padding:44px 22px 26px;text-align:center;background:linear-gradient(160deg,#25D366,#1da851);color:#fff">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:30px">📞</div>
+        <h2 style="font-size:22px;margin-top:14px">We'll call you shortly! 🙌</h2>
+        <p style="opacity:.92;font-size:13.5px;margin-top:6px">Our team will call within <b>10 minutes</b> to confirm &amp; guide you.</p>
+      </div>
+      <div class="pp">
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Your request (saved)</p>
+        <div class="card" style="padding:16px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px"><span class="muted">Occasion</span><b>Wedding · 20 Dec</b></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px"><span class="muted">Services</span><b>2× Caricature, 1× Mehndi</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Quote</span><b style="color:var(--primary)">₹16,000</b></div>
+        </div>
+        <p style="font-size:12.5px;color:var(--ink-soft);text-align:center;margin:18px 0 10px">Prefer to chat right now?</p>
+        <button class="btn wa">💬 Continue on WhatsApp</button>
+        <div class="card" style="padding:13px;margin-top:16px;background:var(--gold-soft);border-color:#f3e2c4;display:flex;gap:9px;align-items:center">
+          <span style="font-size:17px">🛡️</span><p style="font-size:12px;color:var(--ink-soft);line-height:1.45">No payment yet — nothing's charged until you confirm with us.</p>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: PAYMENT ====================== -->
+  <section class="screen" id="c-pay">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Payment — Razorpay</h1>
+      <p>In-app payment. Money moves through the platform so there's nothing to bargain over and commission is captured automatically. This is the Razorpay checkout sheet.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen" style="background:#2b2d42">
+      <div class="statusbar" style="color:#fff"><span>9:41</span><span>📶 🔋</span></div>
+      <div style="padding:40px 20px 0;color:#fff;text-align:center">
+        <p style="opacity:.7;font-size:13px">Paying to</p>
+        <b style="font-size:17px">Kalakaar</b>
+        <div style="font-size:30px;font-weight:800;margin-top:10px">₹16,000</div>
+      </div>
+      <div style="background:#fff;border-radius:22px 22px 0 0;margin-top:30px;padding:20px;min-height:430px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><b style="font-size:15px">Razorpay Secure</b><span style="font-size:11px;color:var(--green);font-weight:700">🔒 100% Secure</span></div>
+        <label class="label">Pay using</label>
+        <div class="card" style="padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;border-color:var(--primary);background:var(--primary-soft)">
+          <span style="font-size:20px">📱</span><div style="flex:1"><b style="font-size:13.5px">UPI</b><div class="muted" style="font-size:11.5px">GPay, PhonePe, Paytm</div></div><span style="color:var(--primary)">●</span>
+        </div>
+        <div class="card" style="padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px">
+          <span style="font-size:20px">💳</span><div style="flex:1"><b style="font-size:13.5px">Card</b><div class="muted" style="font-size:11.5px">Credit / Debit</div></div><span class="muted">○</span>
+        </div>
+        <div class="card" style="padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:16px">
+          <span style="font-size:20px">🏦</span><div style="flex:1"><b style="font-size:13.5px">Netbanking</b><div class="muted" style="font-size:11.5px">All major banks</div></div><span class="muted">○</span>
+        </div>
+        <button class="btn" style="background:#072654">Pay ₹16,000</button>
+        <p class="muted" style="font-size:11px;text-align:center;margin-top:12px">Secured by Razorpay · split to artist is automatic</p>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: BOOKING CONFIRMED ====================== -->
+  <section class="screen" id="c-done">
+    <div class="screen-head"><span class="tag client">Client</span><h1>Booking Confirmed</h1>
+      <p>Success + reassurance. Once you assign the artist in admin, their <b>portfolio shows here as confirmation</b> (our refinement for style-heavy work) — not a choice, just "here's who's coming".</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div style="padding:40px 22px 24px;text-align:center;background:linear-gradient(160deg,var(--green),#15b07c);color:#fff">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.2);display:inline-flex;align-items:center;justify-content:center;font-size:32px">✓</div>
+        <h2 style="font-size:22px;margin-top:14px">You're all set! 🎉</h2>
+        <p style="opacity:.92;font-size:13.5px;margin-top:6px">Booking <b>#KL-2048</b> confirmed for 20 Dec.</p>
+      </div>
+      <div class="pp">
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Your assigned artists</p>
+        <div class="card" style="padding:14px;display:flex;gap:12px;align-items:center;margin-bottom:10px">
+          <div class="avatar">RA</div>
+          <div style="flex:1"><b style="font-size:14px">Rohan A. <span class="pill a" style="font-size:10px">Top rated</span></b><div class="muted" style="font-size:12px">Caricature · 4.9 ★ · 120 events</div></div>
+          <span class="muted">›</span>
+        </div>
+        <div class="card" style="padding:14px;display:flex;gap:12px;align-items:center">
+          <div class="avatar g">SM</div>
+          <div style="flex:1"><b style="font-size:14px">Sana M. <span class="pill a" style="font-size:10px">Top rated</span></b><div class="muted" style="font-size:12px">Mehndi · 4.8 ★ · 90 events</div></div>
+          <span class="muted">›</span>
+        </div>
+        <div class="card" style="padding:14px;margin-top:14px;background:var(--gold-soft);border-color:#f3e2c4">
+          <b style="font-size:13.5px">🛡️ Covered by our guarantee</b>
+          <p class="muted" style="font-size:12px;margin-top:4px;line-height:1.5">Any issue on the day? Message us and we'll make it right.</p>
+        </div>
+        <button class="btn ghost" style="margin-top:16px">View booking details</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== CLIENT: MY BOOKINGS ====================== -->
+  <section class="screen" id="c-dash">
+    <div class="screen-head"><span class="tag client">Client</span><h1>My Bookings</h1>
+      <p>The client's home after they've booked. Just a list of their <code>Booking</code>s by status. Simple — the client doesn't need much.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+          <h2 style="font-size:20px">My bookings</h2><div class="avatar" style="width:38px;height:38px;font-size:14px">P</div>
+        </div>
+        <div class="card" style="padding:16px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
+            <b style="font-size:15px">Wedding Reception</b><span class="pill paid">Confirmed</span></div>
+          <div class="muted" style="font-size:12.5px">20 Dec 2026 · Pune · #KL-2048</div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">2× Caricature, 1× Mehndi · ₹16,000</div>
+        </div>
+        <div class="card" style="padding:16px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
+            <b style="font-size:15px">Office Diwali Party</b><span class="pill wait">Finding artists…</span></div>
+          <div class="muted" style="font-size:12.5px">08 Nov 2026 · Pune · #KL-2039</div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">1× Live Painting · ₹5,000</div>
+        </div>
+        <div class="card" style="padding:16px;opacity:.7">
+          <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
+            <b style="font-size:15px">Son's Birthday</b><span class="pill done">Completed</span></div>
+          <div class="muted" style="font-size:12.5px">12 Aug 2026 · Pune · #KL-1920</div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">1× Caricature · ₹3,000 · ⭐ Rate artist</div>
+        </div>
+        <button class="btn" style="margin-top:18px">+ Book another event</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== ARTIST: ONBOARDING ====================== -->
+  <section class="screen" id="a-auth">
+    <div class="screen-head"><span class="tag artist">Artist</span><h1>Artist Onboarding</h1>
+      <p>How an artist joins. Includes KYC (needed for Razorpay auto-payout) and portfolio upload (Cloudinary). This is also where you collect what you need to assess quality.</p></div>
+    <div class="phone"><div class="notch"></div><div class="phone-screen">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="pp" style="padding-top:28px">
+        <h2 style="font-size:21px">Join as an artist 🎨</h2>
+        <p class="muted" style="font-size:13.5px;margin-top:4px;margin-bottom:20px">Get booked for events — keep more of what you earn.</p>
+        <label class="label">Your craft</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+          <span class="chip sel">🎨 Caricature</span><span class="chip">🖌️ Mehndi</span><span class="chip">✒️ Tattoo</span><span class="chip">💅 Nail Art</span>
+        </div>
+        <label class="label">Base rate (per event)</label>
+        <input class="input" placeholder="₹ e.g. 6,000">
+        <label class="label">Portfolio — show your best work</label>
+        <div class="card" style="border:2px dashed var(--line);box-shadow:none;padding:22px;text-align:center;margin-bottom:14px">
+          <div style="font-size:26px">📷</div><div style="font-size:13px;color:var(--muted);margin-top:6px">Upload 3–6 photos</div>
+        </div>
+        <div class="card" style="padding:13px;display:flex;align-items:center;gap:10px;background:var(--blue-soft);border-color:#cfe0f8;margin-bottom:16px">
+          <span style="font-size:18px">🪪</span><div style="font-size:12px;color:var(--ink-soft)"><b>KYC required</b> — so we can pay you directly &amp; instantly after each event.</div>
+        </div>
+        <button class="btn gold">Submit for review →</button>
+        <p class="muted" style="font-size:11.5px;text-align:center;margin-top:12px">Our team verifies every artist before going live.</p>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ====================== ARTIST: DASHBOARD ====================== -->
+  <section class="screen" id="a-dash">
+    <div class="screen-head"><span class="tag artist">Artist</span><h1>Artist Dashboard — the retention engine</h1>
+      <p>The most important screen for keeping artists loyal: <b>steady gigs + radically transparent earnings</b>. They see exactly what they get and that our cut is small &amp; honest — the opposite of the middlemen they're used to.</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/artist</span></div>
+      <div style="display:flex">
+        <div style="width:200px;background:#1b1c30;color:#c3c6da;padding:20px 14px;min-height:560px">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:24px"><div class="avatar" style="width:34px;height:34px;font-size:13px">RA</div><div><b style="color:#fff;font-size:13px;display:block">Rohan A.</b><span style="font-size:10.5px;color:#777aa0">Caricature artist</span></div></div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;background:var(--gold);color:#fff;font-weight:600;margin-bottom:4px">📅 My Gigs</div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;margin-bottom:4px">💰 Earnings</div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;margin-bottom:4px">🎨 My Profile</div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px">⚙️ Availability</div>
+        </div>
+        <div style="flex:1;padding:26px 28px;background:var(--bg)">
+          <h2 style="font-size:19px;margin-bottom:4px">Welcome back, Rohan 👋</h2>
+          <p class="muted" style="font-size:13px;margin-bottom:20px">You have <b style="color:var(--ink)">2 upcoming gigs</b> this month.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:22px">
+            <div class="card" style="padding:16px"><div class="muted" style="font-size:12px">This month</div><b style="font-size:22px;color:var(--green)">₹21,250</b><div class="muted" style="font-size:11px">earned</div></div>
+            <div class="card" style="padding:16px"><div class="muted" style="font-size:12px">Gigs done</div><b style="font-size:22px">120</b><div class="muted" style="font-size:11px">lifetime</div></div>
+            <div class="card" style="padding:16px"><div class="muted" style="font-size:12px">Rating</div><b style="font-size:22px;color:var(--gold)">4.9 ★</b><div class="muted" style="font-size:11px">top tier</div></div>
+          </div>
+          <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Upcoming gigs</p>
+          <div class="card" style="padding:18px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:start">
+              <div><b style="font-size:15px">Wedding Reception</b> <span class="pill ok">Assigned to you</span>
+                <div class="muted" style="font-size:12.5px;margin-top:5px">Sat, 20 Dec 2026 · 6:00 PM · Koregaon Park, Pune</div>
+                <div class="muted" style="font-size:12.5px">Caricature · ~4 hours · 150 guests</div></div>
+            </div>
+            <div style="background:var(--green-soft);border-radius:11px;padding:13px;margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-size:11.5px;color:var(--ink-soft)">Event fee ₹6,000 − platform fee ₹900</div>
+                <b style="font-size:17px;color:var(--green)">You'll receive ₹5,100</b>
+              </div>
+              <span class="pill ok" style="font-size:11px">Auto-paid after event</span>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:14px"><button class="btn sm">Accept &amp; add to calendar</button><button class="btn sm ghost">View details</button></div>
+          </div>
+          <div class="card" style="padding:18px;opacity:.9">
+            <b style="font-size:15px">Office Diwali Party</b> <span class="pill ok">Assigned to you</span>
+            <div class="muted" style="font-size:12.5px;margin-top:5px">Fri, 08 Nov 2026 · Hinjewadi, Pune · You'll receive ₹4,250</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ARTIST: PROFILE ====================== -->
+  <section class="screen" id="a-profile">
+    <div class="screen-head"><span class="tag artist">Artist</span><h1>Profile, Portfolio &amp; Availability</h1>
+      <p>Where the artist keeps their work fresh and toggles availability. The portfolio here is what the client sees as "confirmation" after assignment, and what <b>you</b> judge for quality.</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/artist/profile</span></div>
+      <div style="padding:28px;background:var(--bg)">
+        <div class="card" style="padding:22px;display:flex;gap:18px;align-items:center;margin-bottom:18px">
+          <div class="avatar" style="width:64px;height:64px;font-size:24px;border-radius:18px">RA</div>
+          <div style="flex:1">
+            <b style="font-size:18px">Rohan Apte</b> <span class="pill a">Tier A · Top rated</span>
+            <div class="muted" style="font-size:13px;margin-top:3px">Caricature artist · Pune · 4.9 ★ (120 events)</div>
+          </div>
+          <div style="text-align:right">
+            <div class="muted" style="font-size:12px;margin-bottom:6px">Available for new gigs</div>
+            <div style="width:46px;height:26px;background:var(--green);border-radius:20px;position:relative;margin-left:auto"><span style="position:absolute;right:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%"></span></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:18px">
+          <div class="card" style="padding:20px">
+            <b style="font-size:14px">Portfolio</b>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
+              <div style="aspect-ratio:1;border-radius:11px;background:linear-gradient(135deg,#c3b0f5,#8a6ef0)"></div>
+              <div style="aspect-ratio:1;border-radius:11px;background:linear-gradient(135deg,#f0c48a,#e9a23b)"></div>
+              <div style="aspect-ratio:1;border-radius:11px;background:linear-gradient(135deg,#9fd8c0,#1a9d6e)"></div>
+              <div style="aspect-ratio:1;border-radius:11px;background:linear-gradient(135deg,#f0a8a8,#d64545)"></div>
+              <div style="aspect-ratio:1;border-radius:11px;background:linear-gradient(135deg,#a8c3f0,#2f72d6)"></div>
+              <div style="aspect-ratio:1;border-radius:11px;background:var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px">＋</div>
+            </div>
+          </div>
+          <div class="card" style="padding:20px">
+            <b style="font-size:14px">My availability</b>
+            <p class="muted" style="font-size:12px;margin:6px 0 12px">Block dates you can't work.</p>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line)"><span>20 Dec 2026</span><span class="pill ok" style="font-size:10px">Booked</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line)"><span>25 Dec 2026</span><span class="pill b" style="font-size:10px">Blocked</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0"><span>31 Dec 2026</span><span class="pill wait" style="font-size:10px">Open</span></div>
+            <button class="btn sm" style="margin-top:14px;width:100%">+ Block a date</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ADMIN: LEADS TO FOLLOW UP ====================== -->
+  <section class="screen" id="ad-leads">
+    <div class="screen-head"><span class="tag admin">Admin — you</span><h1>Leads to follow up — your sales list</h1>
+      <p>The payoff of the assisted model. Every client who started a booking but didn't pay — plus everyone who tapped WhatsApp/callback — lands here as a <b>warm lead</b> with their phone number and full requirement. This is what you two work through every day. One tap to call or WhatsApp them (message pre-filled).</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/admin/leads</span></div>
+      <div style="padding:24px 26px;background:var(--bg)">
+        <div style="display:flex;gap:14px;margin-bottom:18px">
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">New leads today</div><b style="font-size:22px;color:var(--gold)">7</b></div>
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Callback requested</div><b style="font-size:22px;color:var(--green)">3</b></div>
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Est. value in pipeline</div><b style="font-size:22px;color:var(--primary)">₹68,000</b></div>
+        </div>
+
+        <div class="card" style="padding:18px;margin-bottom:12px;border-left:4px solid var(--green)">
+          <div style="display:flex;justify-content:space-between;align-items:start">
+            <div>
+              <b style="font-size:15px">Priya S.</b> <span class="pill ok">📞 Wants callback</span>
+              <div class="muted" style="font-size:12.5px;margin-top:5px">+91 98xxx xxx21 · Wedding · 20 Dec · Ahmedabad</div>
+              <div style="margin-top:7px"><span class="chip" style="padding:5px 11px;font-size:12px">🎨 Caricature ×2 (Half Day)</span> <span class="chip" style="padding:5px 11px;font-size:12px">🖌️ Mehndi ×1</span></div>
+              <div class="muted" style="font-size:11.5px;margin-top:7px">Reached quote (₹16,000) · didn't pay · 4 min ago</div>
+            </div>
+            <div style="text-align:right"><b style="font-size:16px;color:var(--primary)">₹16,000</b></div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:10px"><button class="btn sm wa">💬 WhatsApp</button><button class="btn sm">📞 Call now</button><button class="btn sm ghost">Mark converted</button></div>
+        </div>
+
+        <div class="card" style="padding:18px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:start">
+            <div>
+              <b style="font-size:15px">Amit K.</b> <span class="pill wait">⏳ Abandoned at quote</span>
+              <div class="muted" style="font-size:12.5px;margin-top:5px">+91 97xxx xxx88 · Birthday · 02 Dec · Baner, Pune</div>
+              <div style="margin-top:7px"><span class="chip" style="padding:5px 11px;font-size:12px">💅 Nail Art ×1</span></div>
+              <div class="muted" style="font-size:11.5px;margin-top:7px">Left after seeing price · 40 min ago</div>
+            </div>
+            <div style="text-align:right"><b style="font-size:16px;color:var(--primary)">₹3,500</b></div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:10px"><button class="btn sm wa">💬 WhatsApp</button><button class="btn sm">📞 Call now</button><button class="btn sm ghost">Mark lost</button></div>
+        </div>
+
+        <div class="card" style="padding:16px;opacity:.7;display:flex;justify-content:space-between;align-items:center">
+          <div><b style="font-size:14px">Meera T.</b> <span class="pill paid">✅ Converted → paid</span>
+            <div class="muted" style="font-size:12px;margin-top:3px">Called back, closed on WhatsApp · ₹9,000</div></div>
+          <span class="muted" style="font-size:12px">moved to Bookings →</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ADMIN: REQUEST QUEUE ====================== -->
+  <section class="screen" id="ad-queue">
+    <div class="screen-head"><span class="tag admin">Admin — you</span><h1>Request Queue</h1>
+      <p>Your command centre. Every new booking with status <b>requested</b> lands here waiting for you to assign an artist. The empty <code>artist</code> field <i>is</i> this queue.</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/admin</span></div>
+      <div style="display:flex">
+        <div style="width:180px;background:#15162a;color:#c3c6da;padding:20px 12px;min-height:540px">
+          <b style="color:#fff;font-size:14px;padding:0 10px;display:block;margin-bottom:20px">⚙️ Admin</b>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;background:var(--primary);color:#fff;margin-bottom:4px">📥 Request Queue <span style="background:#fff;color:var(--primary);border-radius:10px;padding:0 6px;font-size:11px;float:right">3</span></div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;margin-bottom:4px">📅 All Bookings</div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;margin-bottom:4px">🎨 Artists</div>
+          <div style="font-size:13px;padding:9px 11px;border-radius:8px;margin-bottom:4px">💰 Payments</div>
+        </div>
+        <div style="flex:1;padding:24px 26px;background:var(--bg)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="font-size:19px">Request Queue</h2><span class="pill wait">3 need assignment</span></div>
+          <p class="muted" style="font-size:13px;margin-bottom:18px">New client requests waiting for an artist. Assign the right one — our guarantee rides on it.</p>
+
+          <div class="card" style="padding:18px;margin-bottom:12px;border-left:4px solid var(--gold)">
+            <div style="display:flex;justify-content:space-between;align-items:start">
+              <div>
+                <b style="font-size:15px">#KL-2048 · Wedding Reception</b> <span class="pill wait">Unassigned</span>
+                <div class="muted" style="font-size:12.5px;margin-top:5px">Priya S. · 20 Dec 2026 · Koregaon Park, Pune · 150 guests</div>
+                <div style="margin-top:8px;display:flex;gap:7px"><span class="chip" style="padding:5px 11px;font-size:12px">🎨 Caricature ×2</span><span class="chip" style="padding:5px 11px;font-size:12px">🖌️ Mehndi ×1</span></div>
+                <div class="muted" style="font-size:12px;margin-top:9px;font-style:italic">"2 caricature artists for reception, 1 mehndi for bride + family."</div>
+              </div>
+              <div style="text-align:right"><b style="font-size:17px;color:var(--primary)">₹16,000</b><div class="muted" style="font-size:11px">⏱ 2 hrs ago</div></div>
+            </div>
+            <div style="margin-top:14px;display:flex;gap:10px"><button class="btn sm" data-s="ad-assign">Assign artists →</button><button class="btn sm ghost">View</button></div>
+          </div>
+
+          <div class="card" style="padding:18px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:start">
+              <div><b style="font-size:15px">#KL-2051 · Birthday</b> <span class="pill wait">Unassigned</span>
+                <div class="muted" style="font-size:12.5px;margin-top:5px">Amit K. · 02 Dec 2026 · Baner, Pune · 40 guests</div>
+                <div style="margin-top:8px"><span class="chip" style="padding:5px 11px;font-size:12px">💅 Nail Art ×1</span></div></div>
+              <div style="text-align:right"><b style="font-size:17px;color:var(--primary)">₹1,800</b><div class="muted" style="font-size:11px">⏱ 5 hrs ago</div></div>
+            </div>
+            <div style="margin-top:14px"><button class="btn sm">Assign artist →</button></div>
+          </div>
+          <div class="card" style="padding:18px;opacity:.75">
+            <div style="display:flex;justify-content:space-between;align-items:start">
+              <div><b style="font-size:15px">#KL-2039 · Office Diwali</b> <span class="pill ok">1 of 1 assigned</span>
+                <div class="muted" style="font-size:12.5px;margin-top:5px">Nikhil R. · 08 Nov 2026 · Hinjewadi · Live Painting</div></div>
+              <div style="text-align:right"><b style="font-size:17px">₹5,000</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ADMIN: ASSIGN ARTIST ====================== -->
+  <section class="screen" id="ad-assign">
+    <div class="screen-head"><span class="tag admin">Admin — you</span><h1>Assign Artist</h1>
+      <p>The heart of v1 — <b>you</b> pick the artist (manual, by design). The system helps by surfacing available, high-tier, well-rated artists first. In v2 this logic becomes the auto-matcher.</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/admin/assign/KL-2048</span></div>
+      <div style="padding:24px 26px;background:var(--bg)">
+        <div class="card" style="padding:16px;margin-bottom:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><b style="font-size:15px">#KL-2048 · Wedding Reception</b><div class="muted" style="font-size:12.5px;margin-top:3px">20 Dec 2026 · Pune · Need: 🎨 Caricature ×2, 🖌️ Mehndi ×1 · ₹16,000</div></div>
+            <span class="pill wait">Assigning…</span>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <p style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px">Available caricature artists · 20 Dec</p>
+          <span class="muted" style="font-size:12px">Sorted by tier &amp; rating</span>
+        </div>
+
+        <div class="card" style="padding:16px;margin-bottom:10px;border:1.5px solid var(--primary)">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div class="avatar">RA</div>
+            <div style="flex:1"><b style="font-size:15px">Rohan Apte</b> <span class="pill a">Tier A</span> <span class="pill ok">Available</span>
+              <div class="muted" style="font-size:12.5px;margin-top:3px">4.9 ★ · 120 events · 0 complaints · ₹6,000</div></div>
+            <button class="btn sm">✓ Assign</button>
+          </div>
+        </div>
+        <div class="card" style="padding:16px;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div class="avatar g">VK</div>
+            <div style="flex:1"><b style="font-size:15px">Vikram Kale</b> <span class="pill a">Tier A</span> <span class="pill ok">Available</span>
+              <div class="muted" style="font-size:12.5px;margin-top:3px">4.7 ★ · 85 events · 1 complaint · ₹5,500</div></div>
+            <button class="btn sm ghost">Assign</button>
+          </div>
+        </div>
+        <div class="card" style="padding:16px;opacity:.6">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div class="avatar" style="background:#c7c9d6">DM</div>
+            <div style="flex:1"><b style="font-size:15px">Deepak M.</b> <span class="pill b">Tier B</span> <span class="pill done">Unavailable 20 Dec</span>
+              <div class="muted" style="font-size:12.5px;margin-top:3px">4.2 ★ · 30 events · ₹4,000</div></div>
+            <button class="btn sm ghost" style="pointer-events:none">—</button>
+          </div>
+        </div>
+        <div class="card" style="padding:16px;margin-top:16px;background:var(--primary-soft);border-color:#ddd2f8;display:flex;justify-content:space-between;align-items:center">
+          <div style="font-size:13px"><b>Selected:</b> Rohan Apte (Caricature) · 1 more caricature + 1 mehndi to go</div>
+          <button class="btn sm">Confirm &amp; notify artists</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== ADMIN: ARTIST QUALITY ====================== -->
+  <section class="screen" id="ad-artists">
+    <div class="screen-head"><span class="tag admin">Admin — you</span><h1>Artist Quality Control</h1>
+      <p>Because the client doesn't choose, <b>every bad artist is 100% your fault</b> — so this is a core feature, not an afterthought. Tiers, ratings and strikes decide who your assignment screen offers first.</p></div>
+    <div class="desktop">
+      <div class="browserbar"><i></i><i></i><i></i><span class="url">kalakaar.in/admin/artists</span></div>
+      <div style="padding:24px 26px;background:var(--bg)">
+        <div style="display:flex;gap:14px;margin-bottom:18px">
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Total artists</div><b style="font-size:22px">15</b></div>
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Tier A</div><b style="font-size:22px;color:var(--primary)">9</b></div>
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Pending review</div><b style="font-size:22px;color:var(--gold)">2</b></div>
+          <div class="card" style="padding:14px 18px;flex:1"><div class="muted" style="font-size:12px">Avg rating</div><b style="font-size:22px;color:var(--green)">4.6★</b></div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr .8fr 1fr 1fr;padding:13px 18px;background:#f0f1f6;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">
+            <span>Artist</span><span>Craft</span><span>Rating</span><span>Events</span><span>Tier</span><span>Status</span>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr .8fr 1fr 1fr;padding:14px 18px;align-items:center;border-top:1px solid var(--line);font-size:13.5px">
+            <span style="display:flex;align-items:center;gap:10px"><div class="avatar" style="width:32px;height:32px;font-size:12px">RA</div><b>Rohan Apte</b></span><span class="muted">Caricature</span><span>4.9 ★</span><span>120</span><span><span class="pill a">Tier A</span></span><span><span class="pill ok">Active</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr .8fr 1fr 1fr;padding:14px 18px;align-items:center;border-top:1px solid var(--line);font-size:13.5px">
+            <span style="display:flex;align-items:center;gap:10px"><div class="avatar g" style="width:32px;height:32px;font-size:12px">SM</div><b>Sana Mirza</b></span><span class="muted">Mehndi</span><span>4.8 ★</span><span>90</span><span><span class="pill a">Tier A</span></span><span><span class="pill ok">Active</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr .8fr 1fr 1fr;padding:14px 18px;align-items:center;border-top:1px solid var(--line);font-size:13.5px">
+            <span style="display:flex;align-items:center;gap:10px"><div class="avatar" style="width:32px;height:32px;font-size:12px;background:#c7c9d6">DM</div><b>Deepak M.</b></span><span class="muted">Caricature</span><span>4.2 ★</span><span>30</span><span><span class="pill b">Tier B</span></span><span><span class="pill wait">1 strike</span></span>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr .8fr 1fr 1fr;padding:14px 18px;align-items:center;border-top:1px solid var(--line);font-size:13.5px">
+            <span style="display:flex;align-items:center;gap:10px"><div class="avatar" style="width:32px;height:32px;font-size:12px;background:#a8c3f0">NT</div><b>Neha T.</b></span><span class="muted">Nail Art</span><span class="muted">—</span><span>0</span><span><span class="pill b">Unrated</span></span><span><span class="pill wait">In review</span></span>
+          </div>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:14px">Tier &amp; strikes feed the assignment screen — Tier A shows first, strikes drop an artist down or out.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const items=document.querySelectorAll('.nav-item');
+  const screens=document.querySelectorAll('.screen');
+  function go(id){
+    screens.forEach(s=>s.classList.toggle('show',s.id===id));
+    items.forEach(i=>i.classList.toggle('active',i.dataset.s===id));
+    document.querySelector('.canvas').scrollTo({top:0});
+    window.scrollTo({top:0});
+  }
+  document.querySelectorAll('[data-s]').forEach(el=>{
+    el.addEventListener('click',()=>go(el.dataset.s));
+  });
+</script>
+</body>
+</html>
