@@ -2,12 +2,12 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
 import { doubleCsrf } from "csrf-csrf";
 import authRoutes from "./modules/auth/auth.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import paymentRoutes from "./modules/payment/payment.routes.js";
+import artistRoutes from "./modules/artist/artist.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { CATALOG, OCCASIONS } from "./config/catalog.js";
@@ -34,9 +34,6 @@ app.get("/api/csrf-token", (req, res) => {
     res.json({ csrfToken: generateCsrfToken(req, res) });
 });
 
-// --- Brute-force limit on auth ---
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }); // 100 req / 15 min per IP
-
 // --- Health check route ---
 app.get("/api/health", (req, res) => {
     res.json({ status: "ok", message: "Server is running 🎨" });
@@ -48,10 +45,13 @@ app.get("/api/catalog", (req, res) => {
 });
 
 // --- Routes (csrf guard applies to state-changing requests; it skips GET/HEAD) ---
-app.use("/api/auth", authLimiter, doubleCsrfProtection, authRoutes);
+// The brute-force limiter lives on login/register inside authRoutes, not here,
+// so frequent calls like GET /me don't burn the login budget.
+app.use("/api/auth", doubleCsrfProtection, authRoutes);
 app.use("/api/bookings", doubleCsrfProtection, bookingRoutes);
 app.use("/api/admin", doubleCsrfProtection, adminRoutes);
 app.use("/api/payments", doubleCsrfProtection, paymentRoutes);
+app.use("/api/artist", doubleCsrfProtection, artistRoutes);
 
 app.use(notFound);                  // no route matched → JSON 404
 app.use(errorHandler);              // MUST be last — after all routes

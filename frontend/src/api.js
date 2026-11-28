@@ -49,6 +49,27 @@ async function request(path, { method = "GET", body, _retried = false } = {}) {
   return data;
 }
 
+// multipart/form-data upload (files) — sets CSRF + cookie, lets the browser
+// set the multipart boundary itself (so NO Content-Type header here).
+async function uploadFile(path, file, field = "portfolio") {
+  const form = new FormData();
+  form.append(field, file);
+  const headers = { "X-CSRF-Token": await getCsrf() };
+  let res = await fetch(`${API}${path}`, { method: "POST", credentials: "include", headers, body: form });
+  if (res.status === 403) {
+    csrfToken = null;
+    headers["X-CSRF-Token"] = await getCsrf();
+    res = await fetch(`${API}${path}`, { method: "POST", credentials: "include", headers, body: form });
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(data?.message || `Upload failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 export const api = {
   // auth
   register: (body) => request("/api/auth/register", { method: "POST", body }),
@@ -67,9 +88,18 @@ export const api = {
   adminBookings: (status) =>
     request(`/api/admin/bookings${status ? `?status=${status}` : ""}`),
   adminLeads: () => request("/api/admin/leads"),
-  adminArtists: () => request("/api/admin/artists"),
+  adminArtists: (status) =>
+    request(`/api/admin/artists${status ? `?status=${status}` : ""}`),
+  setArtistApproval: (id, status) =>
+    request(`/api/admin/artists/${id}/approval`, { method: "PATCH", body: { status } }),
   assignArtists: (id, artistIds) =>
     request(`/api/admin/bookings/${id}/assign`, { method: "PATCH", body: { artistIds } }),
   updateStatus: (id, status) =>
     request(`/api/admin/bookings/${id}/status`, { method: "PATCH", body: { status } }),
+  // artist
+  artistDashboard: () => request("/api/artist/dashboard"),
+  artistProfile: () => request("/api/artist/profile"),
+  updateArtistProfile: (body) => request("/api/artist/profile", { method: "PUT", body }),
+  uploadPortfolio: (file) => uploadFile("/api/artist/portfolio", file),
+  submitForApproval: () => request("/api/artist/submit", { method: "POST" }),
 };

@@ -106,6 +106,22 @@ async function registerAdmin() {
     return jar; // protect re-reads role from DB, so this session is now admin
 }
 
+// multipart PDF upload for portfolio tests
+async function uploadPdf(jar, csrfTok) {
+    const form = new FormData();
+    const pdf = Buffer.from("%PDF-1.4\n1 0 obj<< /Type /Catalog >>endobj\ntrailer<< /Root 1 0 R >>\n%%EOF\n");
+    form.append("portfolio", new Blob([pdf], { type: "application/pdf" }), "portfolio.pdf");
+    const headers = { "X-CSRF-Token": csrfTok };
+    const cookie = jar.header();
+    if (cookie) headers.Cookie = cookie;
+    const res = await fetch(`${BASE}/api/artist/portfolio`, { method: "POST", headers, body: form });
+    jar.store(res);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return { status: res.status, data };
+}
+
 // ---------- test runner ----------
 const results = [];
 const C = { g: "\x1b[32m", r: "\x1b[31m", y: "\x1b[33m", dim: "\x1b[2m", x: "\x1b[0m" };
@@ -619,10 +635,16 @@ async function run() {
         const csrf = await csrfFor(adminJar);
         return req(adminJar, "PATCH", path, { csrf, body });
     }
+    // Register an artist and have the admin approve them (assignment needs approval)
+    async function approvedArtist(adminJar) {
+        const artist = await registerUser("artist");
+        await adminPatch(adminJar, `/api/admin/artists/${artist.user.id}/approval`, { status: "approved" });
+        return artist;
+    }
 
     await test("pay-first: assign a PAID booking → 200, assigned + assignedAt", async () => {
         const admin = await registerAdmin();
-        const artist = await registerUser("artist");
+        const artist = await approvedArtist(admin);
         const id = await makeBooking(await registerClient());
 
         const paid = await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
@@ -656,7 +678,7 @@ async function run() {
 
     await test("status machine: requested→completed illegal (409); full happy path + late assign 409", async () => {
         const admin = await registerAdmin();
-        const artist = await registerUser("artist");
+        const artist = await approvedArtist(admin);
         const id = await makeBooking(await registerClient());
 
         const illegal = await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "completed" });
@@ -753,6 +775,170 @@ async function run() {
             },
         });
         eq(r.status, 400, "status (order does not match booking)");
+    });
+
+    console.log("\n── Artist profile ──");
+
+    await test("artist profile without auth → 401", async () => {
+        const r = await req(new Jar(), "GET", "/api/artist/profile");
+        eq(r.status, 401, "status");
+    });
+
+    await test("artist routes forbidden to clients → 403", async () => {
+        const client = await registerClient();
+        const r = await req(client, "GET", "/api/artist/profile");
+        eq(r.status, 403, "status");
+    });
+
+    await test("artist updates profile → 200, upserts fields", async () => {
+        const artist = await registerUser("artist");
+        const csrf = await csrfFor(artist.jar);
+        const r = await req(artist.jar, "PUT", "/api/artist/profile", {
+            csrf, body: { bio: "I draw caricatures", city: "Pune", services: ["caricature"], availability: true },
+        });
+        eq(r.status, 200, "status");
+        eq(r.data.profile.bio, "I draw caricatures", "bio saved");
+        eq(r.data.profile.city, "Pune", "city saved");
+        assert(r.data.profile.services.includes("caricature"), "service saved");
+    });
+
+    await test("artist profile persists on GET", async () => {
+        const artist = await registerUser("artist");
+        const csrf = await csrfFor(artist.jar);
+        await req(artist.jar, "PUT", "/api/artist/profile", { csrf, body: { bio: "hello", services: ["mehndi"] } });
+        const r = await req(artist.jar, "GET", "/api/artist/profile");
+        eq(r.status, 200, "status");
+        eq(r.data.profile.bio, "hello", "bio persisted");
+    });
+
+    await test("artist profile invalid service → 400", async () => {
+        const artist = await registerUser("artist");
+        const csrf = await csrfFor(artist.jar);
+        const r = await req(artist.jar, "PUT", "/api/artist/profile", { csrf, body: { services: ["juggling"] } });
+        eq(r.status, 400, "status");
+    });
+
+    await test("portfolio upload without csrf → 403", async () => {
+        const artist = await registerUser("artist");
+        const r = await req(artist.jar, "POST", "/api/artist/portfolio", {});
+        eq(r.status, 403, "status");
+    });
+
+    await test("artist dashboard forbidden to clients → 403", async () => {
+        const client = await registerClient();
+        const r = await req(client, "GET", "/api/artist/dashboard");
+        eq(r.status, 403, "status");
+    });
+
+    await test("artist dashboard (fresh) → 200, empty gigs + zero earnings", async () => {
+        const artist = await registerUser("artist");
+        const r = await req(artist.jar, "GET", "/api/artist/dashboard");
+        eq(r.status, 200, "status");
+        eq(r.data.gigs.length, 0, "no gigs");
+        eq(r.data.earnings.lifetime, 0, "zero lifetime");
+    });
+
+    await test("artist dashboard shows assigned gig + 85% payout", async () => {
+        const admin = await registerAdmin();
+        const artist = await approvedArtist(admin);
+        const id = await makeBooking(await registerClient()); // mehndi upto_5 = 2500
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+
+        const r = await req(artist.jar, "GET", "/api/artist/dashboard");
+        eq(r.status, 200, "status");
+        eq(r.data.gigs.length, 1, "one gig");
+        eq(r.data.gigs[0].status, "assigned", "gig status");
+        eq(r.data.gigs[0].payout, 2125, "payout = 85% of 2500");
+        eq(r.data.gigs[0].fee, 375, "fee = 15% of 2500");
+        eq(r.data.earnings.upcoming, 2125, "upcoming earnings");
+        eq(r.data.earnings.earned, 0, "nothing completed yet");
+    });
+
+    console.log("\n── Artist approval ──");
+
+    await test("new artist starts as draft (not yet submitted)", async () => {
+        const artist = await registerUser("artist");
+        eq(artist.user.artistApproval, "draft", "should be draft at signup");
+    });
+
+    await test("assigning an unapproved (draft) artist → 400", async () => {
+        const admin = await registerAdmin();
+        const artist = await registerUser("artist"); // not approved
+        const id = await makeBooking(await registerClient());
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        const r = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+        eq(r.status, 400, "cannot assign an unapproved artist");
+    });
+
+    await test("admin approves artist → then assignable", async () => {
+        const admin = await registerAdmin();
+        const artist = await registerUser("artist");
+        const ap = await adminPatch(admin, `/api/admin/artists/${artist.user.id}/approval`, { status: "approved" });
+        eq(ap.status, 200, "approval status");
+        eq(ap.data.artist.approval, "approved", "approval reflected");
+
+        const id = await makeBooking(await registerClient());
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        const r = await adminPatch(admin, `/api/admin/bookings/${id}/assign`, { artistIds: [artist.user.id] });
+        eq(r.status, 200, "approved artist is assignable");
+    });
+
+    await test("artist approval forbidden to non-admin → 403", async () => {
+        const client = await registerClient();
+        const csrf = await csrfFor(client);
+        const r = await req(client, "PATCH", "/api/admin/artists/000000000000000000000000/approval", {
+            csrf, body: { status: "approved" },
+        });
+        eq(r.status, 403, "status");
+    });
+
+    await test("approval invalid status → 400", async () => {
+        const admin = await registerAdmin();
+        const artist = await registerUser("artist");
+        const r = await adminPatch(admin, `/api/admin/artists/${artist.user.id}/approval`, { status: "banned" });
+        eq(r.status, 400, "status");
+    });
+
+    await test("admin can filter artists by approval status", async () => {
+        const admin = await registerAdmin();
+        await registerUser("artist"); // a fresh draft artist exists
+        const r = await req(admin, "GET", "/api/admin/artists?status=draft");
+        eq(r.status, 200, "status");
+        assert(r.data.artists.length > 0, "at least one draft artist");
+        assert(r.data.artists.every((a) => a.approval === "draft"), "all draft");
+    });
+
+    await test("artist submit forbidden to clients → 403", async () => {
+        const client = await registerClient();
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/artist/submit", { csrf });
+        eq(r.status, 403, "status");
+    });
+
+    await test("submit with an incomplete profile → 400", async () => {
+        const artist = await registerUser("artist");
+        const csrf = await csrfFor(artist.jar);
+        const r = await req(artist.jar, "POST", "/api/artist/submit", { csrf });
+        eq(r.status, 400, "cannot submit before completing profile");
+    });
+
+    await test("full submit flow: complete profile + portfolio → submit → pending", async () => {
+        const artist = await registerUser("artist");
+        eq(artist.user.artistApproval, "draft", "starts draft");
+
+        let csrf = await csrfFor(artist.jar);
+        await req(artist.jar, "PUT", "/api/artist/profile", { csrf, body: { bio: "I do mehndi", services: ["mehndi"] } });
+
+        csrf = await csrfFor(artist.jar);
+        const up = await uploadPdf(artist.jar, csrf);
+        if (up.status === 503) return; // Cloudinary not configured — skip this integration check
+
+        eq(up.status, 201, "portfolio uploaded");
+        csrf = await csrfFor(artist.jar);
+        const sub = await req(artist.jar, "POST", "/api/artist/submit", { csrf });
+        eq(sub.status, 200, "submit ok");
+        eq(sub.data.approval, "pending", "now pending");
     });
 
     // ---------- verdict ----------

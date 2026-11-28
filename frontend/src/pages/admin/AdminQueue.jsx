@@ -44,7 +44,7 @@ export default function AdminQueue() {
   }, [load]);
 
   useEffect(() => {
-    api.adminArtists().then((d) => setArtists(d.artists)).catch(() => {});
+    api.adminArtists("approved").then((d) => setArtists(d.artists)).catch(() => {});
   }, []);
 
   const openAssign = (id) => {
@@ -197,7 +197,7 @@ export default function AdminQueue() {
                     <div className="font-label-md font-label-md text-primary mb-2">Choose artist(s)</div>
                     {artists.length === 0 ? (
                       <div className="text-body-sm text-on-surface-variant">
-                        No artists registered yet. Have artists sign up (role: artist) first.
+                        No approved artists yet. Approve artists in the <b>Artists</b> tab first.
                       </div>
                     ) : (
                       <div className="grid sm:grid-cols-2 gap-2">

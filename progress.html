@@ -49,7 +49,7 @@
   .overall-head b{font-size:13px;color:var(--ink-soft);font-weight:600;text-transform:uppercase;letter-spacing:.7px}
   .overall-head .pct{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--gold)}
   .bar{height:9px;border-radius:6px;background:var(--bg-2);overflow:hidden}
-  .bar>span{display:block;height:100%;width:67%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--gold))}
+  .bar>span{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--gold))}
   .overall .note{font-size:12px;color:var(--muted);margin-top:10px}
 
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:30px}
@@ -134,18 +134,18 @@
   <div class="overall">
     <div class="overall-head">
       <b>Full-stack modules complete</b>
-      <span class="pct">67%</span>
+      <span class="pct">100%</span>
     </div>
     <div class="bar"><span></span></div>
-    <div class="note">4 of 6 modules shipped front-to-back — host books → pays (Razorpay) → admin assigns a vetted artist, live in the browser on the Stitch theme.</div>
+    <div class="note">All 6 core modules shipped front-to-back — the full Qalashetra loop: host books → pays (Razorpay) → admin assigns a vetted artist; artists manage their profile, portfolio &amp; see transparent earnings. Live on the Stitch theme.</div>
   </div>
 
   <div class="stats">
-    <div class="stat v"><div class="n">17</div><div class="l">API endpoints</div></div>
-    <div class="stat good"><div class="n">54</div><div class="l">Tests passing</div></div>
-    <div class="stat b"><div class="n">8</div><div class="l">Frontend pages</div></div>
-    <div class="stat"><div class="n">4/6</div><div class="l">Modules done</div></div>
-    <div class="stat g"><div class="n">13</div><div class="l">Security layers</div></div>
+    <div class="stat v"><div class="n">23</div><div class="l">API endpoints</div></div>
+    <div class="stat good"><div class="n">72</div><div class="l">Tests passing</div></div>
+    <div class="stat b"><div class="n">9</div><div class="l">Frontend pages</div></div>
+    <div class="stat"><div class="n">6/6</div><div class="l">Modules done</div></div>
+    <div class="stat g"><div class="n">15</div><div class="l">Security layers</div></div>
   </div>
 
   <section>
@@ -166,7 +166,7 @@
       <div class="mod done">
         <span class="pill done">● Shipped</span>
         <h3>Admin: Queue &amp; Assign</h3>
-        <p>Pay-first queue, leads (WhatsApp/call), artist list, assign + status transitions.</p>
+        <p>Pay-first queue, leads (WhatsApp/call), artist approval, assign (approved-only) + status transitions.</p>
         <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
       <div class="mod done">
@@ -175,17 +175,17 @@
         <p>Checkout on “Pay now” → signature verified → auto-flip requested → paid. Add test keys to go live.</p>
         <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
-      <div class="mod todo">
-        <span class="pill todo">○ Planned</span>
+      <div class="mod done">
+        <span class="pill done">● Shipped</span>
         <h3>Artist Profile &amp; Portfolio</h3>
-        <p>Portfolio (Cloudinary), tier / rating / strikes, availability — feeds assign ranking.</p>
-        <div class="layers"><span class="layer part">BE ~ role only</span><span class="layer part">FE ~ placeholder</span></div>
+        <p>Bio, city, services, availability toggle + PDF portfolio upload (Cloudinary). Add keys to enable uploads.</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
-      <div class="mod todo">
-        <span class="pill todo">○ Planned</span>
+      <div class="mod done">
+        <span class="pill done">● Shipped</span>
         <h3>Artist Dashboard</h3>
-        <p>Assigned gigs + radically transparent earnings — the retention engine.</p>
-        <div class="layers"><span class="layer no">BE ✗</span><span class="layer part">FE ~ placeholder</span></div>
+        <p>Assigned gigs + radically transparent earnings (85% payout, honest 15% cut shown per gig).</p>
+        <div class="layers"><span class="layer ok">BE ✓</span><span class="layer ok">FE ✓</span></div>
       </div>
     </div>
   </section>
@@ -216,10 +216,18 @@
           <tr><td><span class="m get">GET</span></td><td class="path">/api/admin/artists</td><td class="guard">admin</td></tr>
           <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/bookings/:id/assign</td><td class="guard">admin · csrf · paid-only</td></tr>
           <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/bookings/:id/status</td><td class="guard">admin · csrf</td></tr>
+          <tr><td><span class="m patch">PATCH</span></td><td class="path">/api/admin/artists/:id/approval</td><td class="guard">admin · csrf · approve/reject</td></tr>
 
           <tr class="grp"><td colspan="3">Payments (Razorpay)</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="path">/api/payments/order</td><td class="guard">protect · csrf · requested-only</td></tr>
           <tr><td><span class="m post">POST</span></td><td class="path">/api/payments/verify</td><td class="guard">protect · csrf · signature</td></tr>
+
+          <tr class="grp"><td colspan="3">Artist</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="path">/api/artist/dashboard</td><td class="guard">artist · gigs + earnings</td></tr>
+          <tr><td><span class="m get">GET</span></td><td class="path">/api/artist/profile</td><td class="guard">artist</td></tr>
+          <tr><td><span class="m patch">PUT</span></td><td class="path">/api/artist/profile</td><td class="guard">artist · csrf</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="path">/api/artist/portfolio</td><td class="guard">artist · csrf · PDF ≤10MB</td></tr>
+          <tr><td><span class="m post">POST</span></td><td class="path">/api/artist/submit</td><td class="guard">artist · csrf · draft→pending</td></tr>
         </tbody>
       </table>
     </div></div>
@@ -240,12 +248,13 @@
           <tr><td class="path">/bookings</td><td>My Bookings (reassuring status)</td><td class="guard">protect</td><td><span class="ok-dot">✓ done</span></td></tr>
 
           <tr class="grp"><td colspan="4">Artist</td></tr>
-          <tr><td class="path">/artist</td><td>Artist home</td><td class="guard">protect</td><td class="guard">placeholder — dashboard pending</td></tr>
+          <tr><td class="path">/artist/dashboard</td><td>Gigs + transparent earnings</td><td class="guard">artist</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/artist/profile</td><td>Profile &amp; portfolio editor</td><td class="guard">artist</td><td><span class="ok-dot">✓ done</span></td></tr>
 
           <tr class="grp"><td colspan="4">Admin</td></tr>
           <tr><td class="path">/admin/queue</td><td>Request Queue + assign</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
           <tr><td class="path">/admin/leads</td><td>Leads (WhatsApp / call)</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
-          <tr><td class="path">/admin/artists</td><td>Artists list</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
+          <tr><td class="path">/admin/artists</td><td>Artists — approve / reject + profiles</td><td class="guard">admin</td><td><span class="ok-dot">✓ done</span></td></tr>
         </tbody>
       </table>
     </div></div>
@@ -270,22 +279,24 @@
       <div class="check"><span class="tick">✓</span>Safe errors (no leak) + JSON 404</div>
       <div class="check"><span class="tick">✓</span>Graceful shutdown + crash handlers</div>
       <div class="check"><span class="tick">✓</span>Razorpay signature verified (HMAC)</div>
+      <div class="check"><span class="tick">✓</span>Upload guard: PDF-only, 10 MB cap</div>
+      <div class="check"><span class="tick">✓</span>Artist approval gate (only approved assignable)</div>
     </div>
   </section>
 
   <section>
     <div class="sec-head"><h2>Roadmap</h2><div class="rule"></div></div>
     <div class="road">
-      <div class="step"><div class="idx">1</div><div><b>Artist dashboard</b><p>Assigned gigs + transparent earnings view — turn the placeholder into the real thing.</p></div></div>
-      <div class="step"><div class="idx">2</div><div><b>Artist profile &amp; portfolio</b><p>Cloudinary uploads, tier / rating / strikes — feeds the Assign screen ranking.</p></div></div>
+      <div class="step"><div class="idx">1</div><div><b>Admin quality control</b><p>Set tier / rating / strikes; Assign screen surfaces available, high-tier, well-rated artists first.</p></div></div>
+      <div class="step"><div class="idx">2</div><div><b>Artist KYC &amp; payouts</b><p>Collect KYC for Razorpay auto-payout; release escrowed artist earnings after the event.</p></div></div>
       <div class="step"><div class="idx">3</div><div><b>Production polish</b><p>Structured logging, refresh-token rotation, email verification &amp; password reset, Razorpay webhook.</p></div></div>
     </div>
     <p style="font-size:12px;color:var(--muted);margin-top:12px">
-      ✓ Recently done: Razorpay payments (checkout → signature verify → paid) · pay-first flow · auth-aware landing header · client-facing reassuring statuses · Stitch landing in React.
+      ✓ Recently done: artist onboarding (register → draft → fill profile + portfolio → submit → pending → admin approves → dashboard) · transparent earnings · Razorpay payments · pay-first flow.
     </p>
   </section>
 
-  <footer>Qalashetra · 17 endpoints · 54 tests green · 8 pages · run <span style="color:var(--gold)">npm run test:api</span></footer>
+  <footer>Qalashetra · 23 endpoints · 72 tests green · 9 pages · run <span style="color:var(--gold)">npm run test:api</span></footer>
 
 </div>
 </body>

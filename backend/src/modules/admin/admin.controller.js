@@ -1,5 +1,5 @@
 import * as adminService from "./admin.service.js";
-import { listQuerySchema } from "./admin.validation.js";
+import { listQuerySchema, artistQuerySchema } from "./admin.validation.js";
 
 export const listBookings = async (req, res, next) => {
     try {
@@ -27,7 +27,22 @@ export const listLeads = async (req, res, next) => {
 
 export const listArtists = async (req, res, next) => {
     try {
-        res.json({ artists: await adminService.listArtists() });
+        const parsed = artistQuerySchema.safeParse(req.query);
+        if (!parsed.success) {
+            const e = new Error(parsed.error.issues.map((i) => i.message).join(", "));
+            e.statusCode = 400;
+            throw e;
+        }
+        res.json({ artists: await adminService.listArtists(parsed.data) });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const setApproval = async (req, res, next) => {
+    try {
+        const artist = await adminService.setApproval(req.params.id, req.body.status);
+        res.json({ artist });
     } catch (error) {
         next(error);
     }

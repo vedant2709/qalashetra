@@ -33,8 +33,19 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Re-fetch the current user (e.g. after an artist submits for approval)
+  const refresh = async () => {
+    try {
+      const data = await api.me();
+      setUser(data.user);
+      return data.user;
+    } catch {
+      return null;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

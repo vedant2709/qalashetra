@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
+import ArtistProfile from "../../models/ArtistProfile.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
@@ -38,8 +39,40 @@ export const listLeads = async () => {
         .populate("client", "name email phone");
 };
 
-export const listArtists = async () => {
-    return User.find({ role: "artist" }).select("name email phone role createdAt");
+export const listArtists = async ({ status } = {}) => {
+    const filter = { role: "artist" };
+    if (status) filter.artistApproval = status;
+
+    const users = await User.find(filter)
+        .select("name email phone role artistApproval createdAt")
+        .sort({ createdAt: -1 })
+        .lean();
+
+    // Attach each artist's profile (city, services, portfolio, tier) if they have one
+    const profiles = await ArtistProfile.find({ user: { $in: users.map((u) => u._id) } }).lean();
+    const byUser = {};
+    for (const p of profiles) byUser[p.user.toString()] = p;
+
+    return users.map((u) => ({
+        _id: u._id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        createdAt: u.createdAt,
+        approval: u.artistApproval || "pending",
+        profile: byUser[u._id.toString()] || null,
+    }));
+};
+
+export const setApproval = async (artistId, status) => {
+    if (!mongoose.isValidObjectId(artistId)) throw httpError("Artist not found", 404);
+    const user = await User.findOne({ _id: artistId, role: "artist" });
+    if (!user) throw httpError("Artist not found", 404);
+
+    user.artistApproval = status;
+    await user.save();
+    return { id: user._id, name: user.name, email: user.email, approval: user.artistApproval };
 };
 
 export const assignArtists = async (bookingId, artistIds) => {
@@ -58,11 +91,15 @@ export const assignArtists = async (bookingId, artistIds) => {
         throw httpError("One or more artistIds are invalid", 400);
     }
 
-    // Every id must exist AND actually be an artist — no partial assignment
+    // Every id must exist, be an artist, AND be APPROVED — no partial assignment
     const uniqueIds = [...new Set(artistIds)];
-    const artists = await User.find({ _id: { $in: uniqueIds }, role: "artist" }).select("_id");
+    const artists = await User.find({
+        _id: { $in: uniqueIds },
+        role: "artist",
+        artistApproval: "approved",
+    }).select("_id");
     if (artists.length !== uniqueIds.length) {
-        throw httpError("One or more artists not found or not an artist", 400);
+        throw httpError("One or more artists are not found, not an artist, or not approved", 400);
     }
 
     booking.assignedArtists = uniqueIds;

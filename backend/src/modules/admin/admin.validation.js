@@ -18,3 +18,11 @@ export const listQuerySchema = z.object({
     status: z.enum(["requested", "assigned", "paid", "completed", "cancelled"]).optional(),
     contactPreference: z.enum(["pay", "whatsapp", "callback"]).optional(),
 });
+
+export const artistQuerySchema = z.object({
+    status: z.enum(["draft", "pending", "approved", "rejected"]).optional(),
+});
+
+export const approvalSchema = z.object({
+    status: z.enum(["approved", "rejected"]),
+});

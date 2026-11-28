@@ -14,16 +14,22 @@ export const registerUser = async ({ name, email, password, phone, role }) => {
     const allowedRoles = ["client", "artist"];
     const safeRole = allowedRoles.includes(role) ? role : "client";
 
-    // 3. Create the user (password gets hashed automatically by the model hook)
-    const user = await User.create({ name, email, password, phone, role: safeRole });
-
+    // 3. Create the user (password gets hashed automatically by the model hook).
+    //    Artists start as "draft" — they fill their profile, then submit for review.
+    const user = await User.create({
+        name, email, password, phone, role: safeRole,
+        ...(safeRole === "artist" ? { artistApproval: "draft" } : {}),
+    });
 
     // 4. Issue a token so they're logged in right after signing up
     const token = generateToken(user._id, user.role);
 
     // 5. Return a SAFE user object (never the password hash)
     return {
-        user: { id: user._id, name: user.name, email: user.email, role: user.role },
+        user: {
+            id: user._id, name: user.name, email: user.email,
+            role: user.role, artistApproval: user.artistApproval,
+        },
         token,
     };
 }
@@ -46,7 +52,10 @@ export const loginUser = async ({ email, password }) => {
 
     // 4. Return the SAME safe shape as register — never the password hash
     return {
-        user: { id: user._id, name: user.name, email: user.email, role: user.role },
+        user: {
+            id: user._id, name: user.name, email: user.email,
+            role: user.role, artistApproval: user.artistApproval,
+        },
         token,
     };
 }

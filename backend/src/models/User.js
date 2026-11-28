@@ -30,6 +30,12 @@ const userSchema = new mongoose.Schema(
             enum: ["client", "artist", "admin"],
             default: "client",
         },
+        // Only meaningful for artists. Flow: draft (filling profile) → pending
+        // (submitted for review) → approved / rejected (admin decides).
+        artistApproval: {
+            type: String,
+            enum: ["draft", "pending", "approved", "rejected"],
+        },
     },
     { timestamps: true }
 );

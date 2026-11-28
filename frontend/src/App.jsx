@@ -4,17 +4,21 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./components/AdminLayout";
+import ArtistRoute from "./components/ArtistRoute";
+import ArtistLayout from "./components/ArtistLayout";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Book from "./pages/Book";
 import MyBookings from "./pages/MyBookings";
-import ArtistHome from "./pages/ArtistHome";
+import ArtistDashboard from "./pages/ArtistDashboard";
+import ArtistProfile from "./pages/ArtistProfile";
 import AdminQueue from "./pages/admin/AdminQueue";
 import AdminLeads from "./pages/admin/AdminLeads";
 import AdminArtists from "./pages/admin/AdminArtists";
 
 export default function App() {
-  const { loading } = useAuth();
+  const { loading, user } = useAuth();
+  const artistHome = user?.artistApproval === "approved" ? "/artist/dashboard" : "/artist/profile";
 
   if (loading) {
     return (
@@ -39,13 +43,16 @@ export default function App() {
       </Route>
 
       <Route
-        path="/artist"
         element={
-          <ProtectedRoute>
-            <ArtistHome />
-          </ProtectedRoute>
+          <ArtistRoute>
+            <ArtistLayout />
+          </ArtistRoute>
         }
-      />
+      >
+        <Route path="/artist" element={<Navigate to={artistHome} replace />} />
+        <Route path="/artist/dashboard" element={<ArtistDashboard />} />
+        <Route path="/artist/profile" element={<ArtistProfile />} />
+      </Route>
 
       <Route
         element={
