@@ -56,3 +56,23 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+
+  # --- Frontend (static site) ---
+  # Vite SPA. Free static sites are CDN-served and don't sleep.
+  # VITE_API_URL is baked in at build time → points at the backend above.
+  - type: web
+    name: qalashetra-frontend-staging
+    runtime: static
+    rootDir: frontend
+    branch: staging
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: VITE_API_URL
+        value: https://qalashetra-api-staging.onrender.com
+    routes:
+      # SPA fallback so /verify-email?token=… (email link) resolves on hard load.
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -13,11 +13,14 @@ Domain:  playarena.work (DNS on Namecheap)
 
 ## 1. Backend → Render (staging)
 
-The repo ships `backend/render.yaml` (a Render Blueprint).
+The repo ships `render.yaml` at the **repo root** (a Render Blueprint). It
+defines BOTH services — the backend web service and the frontend static site —
+each scoped by its own `rootDir` (`backend` / `frontend`).
 
 1. **Render Dashboard → New → Blueprint**, connect the GitHub repo
-   `vedant2709/qalashetra`, pick the `staging` branch. Render reads
-   `backend/render.yaml` and creates the `qalashetra-api-staging` web service.
+   `vedant2709/qalashetra`, pick the `staging` branch. Render reads the
+   root `render.yaml` and creates `qalashetra-api-staging` (web) +
+   `qalashetra-frontend-staging` (static).
 2. **Set the secret env vars** (everything marked `sync: false`) in the Render
    dashboard — see the matrix below. `JWT_SECRET` / `CSRF_SECRET` are
    auto-generated; `NODE_ENV`, `SMTP_HOST/PORT/SECURE`, `EMAIL_FROM` are baked in.
@@ -55,19 +58,28 @@ The repo ships `backend/render.yaml` (a Render Blueprint).
 
 ---
 
-## 2. Frontend → (staging)
+## 2. Frontend → Render static site (staging)
 
-Build-time env:
+Defined in the same root `render.yaml` as `qalashetra-frontend-staging`
+(`runtime: static`, build `npm run build`, publish `frontend/dist`). Render
+static sites are CDN-served and don't sleep.
 
 | Var | Value |
 |---|---|
-| `VITE_API_URL` | the backend URL from §1 (e.g. `https://api-staging.qalashetra.playarena.work`) |
+| `VITE_API_URL` | baked into the build, points at the backend (`https://qalashetra-api-staging.onrender.com`) — edit in `render.yaml` if the backend URL changes |
 
-- **SPA routing:** `frontend/vercel.json` rewrites all paths to `index.html` so
-  deep links like `/verify-email?token=…` (the email link target) resolve on a
-  hard load. If you host the frontend elsewhere, configure the same fallback.
-- After the frontend URL is known, set the backend's `CLIENT_URL` (and
+- **SPA routing** is handled two ways: the `routes` rewrite in `render.yaml`
+  (for Render) and `frontend/vercel.json` (if ever hosted on Vercel). Both send
+  unmatched paths to `index.html` so `/verify-email?token=…` resolves on a hard
+  load.
+- Once the frontend URL is known, set the backend's `CLIENT_URL` (and
   `CORS_ORIGINS` if needed) to it and redeploy the backend (env change only).
+
+> **Same-site cookies:** give both services custom subdomains of
+> `playarena.work` (e.g. `qalashetra-staging.playarena.work` +
+> `api-staging.qalashetra.playarena.work`). The `*.onrender.com` defaults are
+> cross-site (onrender.com is a public suffix), so the auth cookie would be
+> third-party and blocked by Safari.
 
 ---
 
