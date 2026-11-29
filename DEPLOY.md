@@ -13,13 +13,15 @@ Domain:  playarena.work (DNS on Namecheap)
 
 ## 1. Backend → Render (staging)
 
-The repo ships `render.yaml` at the **repo root** (a Render Blueprint). It
-defines BOTH services — the backend web service and the frontend static site —
-each scoped by its own `rootDir` (`backend` / `frontend`).
+The repo ships `backend/render.yaml` (a Render Blueprint — that's the path the
+Blueprint is pinned to). It defines BOTH services — the backend web service and
+the frontend static site — each scoped by its own `rootDir` (`backend` /
+`frontend`). Note: `rootDir` is always resolved from the repo root, so the
+frontend service works even though the blueprint file lives in `backend/`.
 
 1. **Render Dashboard → New → Blueprint**, connect the GitHub repo
-   `vedant2709/qalashetra`, pick the `staging` branch. Render reads the
-   root `render.yaml` and creates `qalashetra-api-staging` (web) +
+   `vedant2709/qalashetra`, pick the `staging` branch. Render reads
+   `backend/render.yaml` and creates `qalashetra-api-staging` (web) +
    `qalashetra-frontend-staging` (static).
 2. **Set the secret env vars** (everything marked `sync: false`) in the Render
    dashboard — see the matrix below. `JWT_SECRET` / `CSRF_SECRET` are
@@ -60,7 +62,7 @@ each scoped by its own `rootDir` (`backend` / `frontend`).
 
 ## 2. Frontend → Render static site (staging)
 
-Defined in the same root `render.yaml` as `qalashetra-frontend-staging`
+Defined in the same `backend/render.yaml` as `qalashetra-frontend-staging`
 (`runtime: static`, build `npm run build`, publish `frontend/dist`). Render
 static sites are CDN-served and don't sleep.
 
