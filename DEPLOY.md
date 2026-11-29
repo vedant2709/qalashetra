@@ -1,0 +1,101 @@
+# Deployment — Staging
+
+Deploy order: **backend (Render) first**, then **frontend**. The frontend bakes
+the backend URL into its build (`VITE_API_URL`), so the backend must exist first.
+
+```
+Branch:  development  →  staging  →  main (prod)
+Staging: backend on Render   |   frontend TBD (local / Vercel / Render static)
+Domain:  playarena.work (DNS on Namecheap)
+```
+
+---
+
+## 1. Backend → Render (staging)
+
+The repo ships `backend/render.yaml` (a Render Blueprint).
+
+1. **Render Dashboard → New → Blueprint**, connect the GitHub repo
+   `vedant2709/qalashetra`, pick the `staging` branch. Render reads
+   `backend/render.yaml` and creates the `qalashetra-api-staging` web service.
+2. **Set the secret env vars** (everything marked `sync: false`) in the Render
+   dashboard — see the matrix below. `JWT_SECRET` / `CSRF_SECRET` are
+   auto-generated; `NODE_ENV`, `SMTP_HOST/PORT/SECURE`, `EMAIL_FROM` are baked in.
+3. Deploy. Health check is `GET /api/health` → `{ "status": "ok" }`.
+4. (Optional) **Custom domain**: add `api-staging.qalashetra.playarena.work` in
+   Render → Settings → Custom Domains, then add the CNAME it gives you at
+   Namecheap. Using a subdomain of `playarena.work` keeps auth cookies same-site
+   with the frontend.
+5. **Seed the admin** once (from your laptop, pointing at the staging DB):
+   `MONGO_URI=<staging> ADMIN_EMAIL=… ADMIN_PASSWORD=… npm run seed:admin`
+
+### Backend env vars (Render)
+
+| Var | Value | Notes |
+|---|---|---|
+| `NODE_ENV` | `production` | baked in — enables Secure + SameSite=None cookies |
+| `MONGO_URI` | *(secret)* | staging MongoDB connection string |
+| `JWT_SECRET` | *(auto)* | Render generates |
+| `CSRF_SECRET` | *(auto)* | Render generates |
+| `CLIENT_URL` | `https://<staging-frontend-url>` | canonical app URL; **used to build email verification links** |
+| `CORS_ORIGINS` | *(optional)* | extra allowed origins, comma-separated (e.g. `http://localhost:5173`) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | *(secret)* | test keys for staging |
+| `RAZORPAY_WEBHOOK_SECRET` | *(secret)* | must match the webhook you register (see §3) |
+| `CLOUDINARY_CLOUD_NAME` / `API_KEY` / `API_SECRET` | *(secret)* | portfolio uploads |
+| `SMTP_HOST` | `smtp-relay.brevo.com` | baked in |
+| `SMTP_PORT` | `587` | baked in |
+| `SMTP_SECURE` | `false` | baked in |
+| `EMAIL_FROM` | `Qalashetra <no-reply@playarena.work>` | baked in |
+| `SMTP_USER` | *(secret)* | Brevo SMTP login (`…@smtp-brevo.com`) |
+| `SMTP_PASS` | *(secret)* | Brevo SMTP key |
+
+> **Free plan note:** free Render web services sleep after ~15 min idle and
+> cold-start on the next request (~30s). Razorpay retries webhooks, so a paid
+> booking still flips to paid — but upgrade to a paid instance for prod.
+
+---
+
+## 2. Frontend → (staging)
+
+Build-time env:
+
+| Var | Value |
+|---|---|
+| `VITE_API_URL` | the backend URL from §1 (e.g. `https://api-staging.qalashetra.playarena.work`) |
+
+- **SPA routing:** `frontend/vercel.json` rewrites all paths to `index.html` so
+  deep links like `/verify-email?token=…` (the email link target) resolve on a
+  hard load. If you host the frontend elsewhere, configure the same fallback.
+- After the frontend URL is known, set the backend's `CLIENT_URL` (and
+  `CORS_ORIGINS` if needed) to it and redeploy the backend (env change only).
+
+---
+
+## 3. Razorpay webhook (staging)
+
+1. Razorpay Dashboard → Settings → Webhooks → **Add New Webhook**.
+2. URL: `https://<backend-url>/api/payments/webhook`
+3. Secret: a strong string — put the **same** string in Render as
+   `RAZORPAY_WEBHOOK_SECRET`.
+4. Active events: `payment.captured` (and optionally `order.paid`).
+
+---
+
+## 4. Email deliverability (Brevo + Namecheap DNS)
+
+Already configured: domain `playarena.work` authenticated in Brevo (DKIM green),
+DMARC present. **Still TODO for production inboxing:** add Brevo to the SPF
+record at Namecheap (one `v=spf1` record only — merge, don't add a second):
+
+```
+v=spf1 include:spf.brevo.com include:spf.efwd.registrar-servers.com ~all
+```
+
+---
+
+## Promote to production
+
+Merge `staging → main`. Duplicate the Render service (or add a prod blueprint on
+the `main` branch) with prod URLs/keys: `qalashetra.playarena.work` (frontend) +
+`api.qalashetra.playarena.work` (backend), live Razorpay keys, and the prod
+`CLIENT_URL`.

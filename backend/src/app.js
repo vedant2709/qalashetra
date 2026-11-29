@@ -17,7 +17,25 @@ const isProd = process.env.NODE_ENV === "production";
 
 // --- Global middleware ---
 app.use(helmet());          // secure HTTP headers (CSP, nosniff, hides X-Powered-By, etc.)
-app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));   // exact frontend URL — "*" is rejected when credentials:true
+
+// --- CORS (credentialed) ---
+// Allowed origins = CLIENT_URL (the canonical app URL, also used to build email
+// links) + any extra comma-separated origins in CORS_ORIGINS (e.g. localhost
+// while testing against a deployed backend, or prod + staging frontends).
+// "*" is rejected when credentials:true, so we echo back the exact origin.
+const allowedOrigins = [
+    process.env.CLIENT_URL,
+    ...(process.env.CORS_ORIGINS?.split(",") ?? []),
+].map((o) => o?.trim()).filter(Boolean);
+
+app.use(cors({
+    origin(origin, cb) {
+        // No Origin header = same-origin or a non-browser client (curl, webhooks) → allow.
+        if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+        cb(null, false); // unknown origin: omit CORS headers (browser blocks), don't 500
+    },
+    credentials: true,
+}));
 
 // Razorpay webhook MUST see the raw, unparsed body to verify the HMAC signature,
 // and it carries no cookie/CSRF (it's server-to-server). So it's mounted BEFORE
