@@ -36,6 +36,33 @@ const userSchema = new mongoose.Schema(
             type: String,
             enum: ["draft", "pending", "approved", "rejected"],
         },
+
+        // --- Email verification (soft gate) ---
+        // Unverified users can log in, but are blocked from booking/paying until
+        // they click the link we email at signup.
+        emailVerified: { type: Boolean, default: false },
+        // SHA-256 of the emailed token + its expiry. select:false so it never
+        // ships in normal queries. Cleared once the email is verified.
+        emailVerifyTokenHash: { type: String, select: false },
+        emailVerifyExpires: { type: Date, select: false },
+
+        // --- Refresh tokens (rotation + multi-device) ---
+        // One entry per active session. We store only the SHA-256 hash of each
+        // refresh token; the raw value lives in the user's httpOnly cookie.
+        // Rotating on every refresh means a stolen-and-replayed token fails
+        // because its hash is already gone.
+        refreshTokens: {
+            type: [
+                {
+                    _id: false,
+                    tokenHash: { type: String, required: true },
+                    expiresAt: { type: Date, required: true },
+                    createdAt: { type: Date, default: Date.now },
+                },
+            ],
+            select: false,
+            default: [],
+        },
     },
     { timestamps: true }
 );

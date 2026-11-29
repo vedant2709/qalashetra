@@ -11,8 +11,13 @@
  * to admin (admins can't be created via public signup).
  */
 import "dotenv/config";
+import crypto from "crypto";
 import mongoose from "mongoose";
 import User from "./src/models/User.js";
+import Booking from "./src/models/Booking.js";
+
+// Mirror src/utils/secureToken.js so tests can plant a known verification token.
+const sha256 = (raw) => crypto.createHash("sha256").update(raw).digest("hex");
 
 const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
 
@@ -69,34 +74,75 @@ const uniqueEmail = () => `qa_${Date.now()}_${Math.floor(Math.random() * 1e6)}@t
 // A date ~30 days out, for valid eventDate fields
 const futureDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-// Register a fresh user and return a jar that holds their auth cookie
-async function registerClient(role) {
+// Direct-to-Mongo helpers (some states can't be reached via the public API).
+let dbConnected = false;
+async function db() {
+    if (!dbConnected) {
+        await mongoose.connect(process.env.MONGO_URI);
+        dbConnected = true;
+    }
+}
+// Flip emailVerified without needing the emailed token (hash is one-way).
+async function markVerified(email) {
+    await db();
+    await User.updateOne({ email }, { $set: { emailVerified: true } });
+}
+// Plant a known email-verification token (expiry in ms from now) so we can
+// exercise POST /verify-email end-to-end.
+async function setVerifyToken(email, rawToken, ttlMs = 60_000) {
+    await db();
+    await User.updateOne(
+        { email },
+        { $set: { emailVerifyTokenHash: sha256(rawToken), emailVerifyExpires: new Date(Date.now() + ttlMs) } },
+    );
+}
+// Attach a Razorpay orderId to a booking so a webhook event can target it.
+async function setBookingOrderId(bookingId, orderId) {
+    await db();
+    await Booking.updateOne({ _id: bookingId }, { $set: { "payment.orderId": orderId } });
+}
+// Send a Razorpay-style webhook with a correct (or deliberately bad) signature.
+async function postWebhook(bodyObj, { signature } = {}) {
+    const raw = JSON.stringify(bodyObj);
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const headers = { "Content-Type": "application/json" };
+    const sig = signature ?? (secret ? crypto.createHmac("sha256", secret).update(raw).digest("hex") : "unsigned");
+    headers["X-Razorpay-Signature"] = sig;
+    const res = await fetch(`${BASE}/api/payments/webhook`, { method: "POST", headers, body: raw });
+    const text = await res.text();
+    let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return { status: res.status, data };
+}
+
+// Register a fresh user and return a jar that holds their auth cookie.
+// Verified by default so the money-flow tests (booking/payment) pass the soft
+// gate; pass { verified: false } to exercise the gate itself.
+async function registerClient(role, { verified = true } = {}) {
     const jar = new Jar();
     const csrf = await csrfFor(jar);
+    const email = uniqueEmail();
     await req(jar, "POST", "/api/auth/register", {
-        csrf, body: { name: "Client", email: uniqueEmail(), password: "secret123", ...(role ? { role } : {}) },
+        csrf, body: { name: "Client", email, password: "secret123", ...(role ? { role } : {}) },
     });
+    if (verified) await markVerified(email);
     return jar;
 }
 
 // Richer variant: also returns the created user object + email
-async function registerUser(role) {
+async function registerUser(role, { verified = true } = {}) {
     const jar = new Jar();
     const csrf = await csrfFor(jar);
     const email = uniqueEmail();
     const r = await req(jar, "POST", "/api/auth/register", {
         csrf, body: { name: "U", email, password: "secret123", ...(role ? { role } : {}) },
     });
+    if (verified) await markVerified(email);
     return { jar, email, user: r.data.user };
 }
 
 // Promote a user to admin directly in Mongo (no public admin signup)
-let dbConnected = false;
 async function promoteToAdmin(email) {
-    if (!dbConnected) {
-        await mongoose.connect(process.env.MONGO_URI);
-        dbConnected = true;
-    }
+    await db();
     await User.updateOne({ email }, { $set: { role: "admin" } });
 }
 
@@ -775,6 +821,176 @@ async function run() {
             },
         });
         eq(r.status, 400, "status (order does not match booking)");
+    });
+
+    console.log("\n── Email verification ──");
+
+    await test("new client starts unverified (emailVerified false)", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "Unv", email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.user.emailVerified, false, "should be unverified at signup");
+    });
+
+    await test("verify-email with a valid token → 200 + emailVerified true", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const email = uniqueEmail();
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "V", email, password: "secret123" } });
+        const raw = "tok_" + crypto.randomBytes(16).toString("hex");
+        await setVerifyToken(email, raw);
+        const vcsrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/verify-email", { csrf: vcsrf, body: { token: raw } });
+        eq(r.status, 200, "status");
+        eq(r.data.user.emailVerified, true, "emailVerified flipped");
+    });
+
+    await test("verify-email with a bogus token → 400", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/verify-email", { csrf, body: { token: "not-a-real-token" } });
+        eq(r.status, 400, "status");
+    });
+
+    await test("verify-email with an expired token → 400", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const email = uniqueEmail();
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "E", email, password: "secret123" } });
+        const raw = "tok_" + crypto.randomBytes(16).toString("hex");
+        await setVerifyToken(email, raw, -1000); // already expired
+        const vcsrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/verify-email", { csrf: vcsrf, body: { token: raw } });
+        eq(r.status, 400, "expired token must be rejected");
+    });
+
+    await test("resend-verification without auth → 401", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/resend-verification", { csrf });
+        eq(r.status, 401, "status");
+    });
+
+    await test("resend-verification for an already-verified user → 409", async () => {
+        const client = await registerClient(); // verified by default
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/auth/resend-verification", { csrf });
+        eq(r.status, 409, "already verified");
+    });
+
+    console.log("\n── Soft gate (email verification) ──");
+
+    await test("unverified client CANNOT create a booking → 403 EMAIL_NOT_VERIFIED", async () => {
+        const client = await registerClient(undefined, { verified: false });
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/bookings", {
+            csrf,
+            body: {
+                occasion: "party", guestCount: 10, eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }],
+            },
+        });
+        eq(r.status, 403, "status");
+        eq(r.data.code, "EMAIL_NOT_VERIFIED", "error code surfaced for the frontend");
+    });
+
+    await test("unverified client CANNOT start a payment order → 403", async () => {
+        const client = await registerClient(undefined, { verified: false });
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/payments/order", {
+            csrf, body: { bookingId: "000000000000000000000000" },
+        });
+        eq(r.status, 403, "status");
+        eq(r.data.code, "EMAIL_NOT_VERIFIED", "gated before touching the booking");
+    });
+
+    await test("verified client CAN create a booking → 201", async () => {
+        const client = await registerClient(); // verified
+        const id = await makeBooking(client);
+        assert(id, "booking created");
+    });
+
+    console.log("\n── Refresh token rotation ──");
+
+    await test("register sets an httpOnly refreshToken cookie", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "R", email: uniqueEmail(), password: "secret123" },
+        });
+        const c = r.setCookies.find((x) => x.startsWith("refreshToken="));
+        assert(c, "no refreshToken cookie set");
+        assert(/HttpOnly/i.test(c), "refreshToken must be HttpOnly");
+    });
+
+    await test("refresh with no refresh cookie → 401", async () => {
+        const jar = new Jar();
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/refresh", { csrf });
+        eq(r.status, 401, "status");
+    });
+
+    await test("refresh rotates the refresh token + keeps the session alive → 200", async () => {
+        const jar = await registerClient();
+        const beforeRefresh = jar.cookies.refreshToken;
+        const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/refresh", { csrf });
+        eq(r.status, 200, "status");
+        // The refresh token is the security-meaningful rotation (the access JWT
+        // can be byte-identical if re-minted in the same second — same iat).
+        assert(jar.cookies.refreshToken && jar.cookies.refreshToken !== beforeRefresh, "refresh token should rotate");
+        assert(jar.cookies.token, "a fresh access token cookie is set");
+        // the refreshed session still authorizes /me
+        const me = await req(jar, "GET", "/api/auth/me");
+        eq(me.status, 200, "refreshed session still works");
+    });
+
+    await test("a rotated-out (old) refresh token is rejected → 401", async () => {
+        const jar = await registerClient();
+        const oldRefresh = jar.cookies.refreshToken;
+        let csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/auth/refresh", { csrf }); // rotates to a new refresh token
+        jar.cookies.refreshToken = oldRefresh;                 // replay the old one
+        csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/refresh", { csrf });
+        eq(r.status, 401, "old refresh token must be invalid after rotation");
+    });
+
+    await test("logout revokes the refresh token (can't refresh after) → 401", async () => {
+        const jar = await registerClient();
+        const refresh = jar.cookies.refreshToken;
+        let csrf = await csrfFor(jar);
+        await req(jar, "POST", "/api/auth/logout", { csrf });
+        jar.cookies.refreshToken = refresh; // try to reuse the revoked token
+        csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/refresh", { csrf });
+        eq(r.status, 401, "revoked refresh token must fail");
+    });
+
+    console.log("\n── Payment webhook (signature + idempotent flip) ──");
+
+    await test("webhook with a bad signature → rejected", async () => {
+        const r = await postWebhook({ event: "payment.captured", payload: {} }, { signature: "deadbeef" });
+        if (process.env.RAZORPAY_WEBHOOK_SECRET) eq(r.status, 400, "bad signature → 400");
+        else eq(r.status, 503, "not configured → 503");
+    });
+
+    await test("webhook payment.captured flips booking requested → paid", async () => {
+        if (!process.env.RAZORPAY_WEBHOOK_SECRET) return; // integration test — needs the secret
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const orderId = "order_test_" + crypto.randomBytes(8).toString("hex");
+        await setBookingOrderId(id, orderId);
+        const r = await postWebhook({
+            event: "payment.captured",
+            payload: { payment: { entity: { id: "pay_test_123", order_id: orderId } } },
+        });
+        eq(r.status, 200, "webhook acknowledged");
+        const got = await req(client, "GET", `/api/bookings/${id}`);
+        eq(got.data.booking.status, "paid", "booking flipped to paid by webhook");
     });
 
     console.log("\n── Artist profile ──");

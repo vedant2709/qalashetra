@@ -24,7 +24,12 @@ const errorHandler = (err, req, res, next) => {
         message = "Server error";
     }
 
-    res.status(statusCode).json({ message });
+    // Pass through our own string error codes (e.g. EMAIL_NOT_VERIFIED) so the
+    // client can branch on them. Mongo's numeric codes stay internal.
+    const body = { message };
+    if (typeof err.code === "string") body.code = err.code;
+
+    res.status(statusCode).json(body);
 };
 
 export default errorHandler;

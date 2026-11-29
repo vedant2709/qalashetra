@@ -8,6 +8,7 @@ import ArtistRoute from "./components/ArtistRoute";
 import ArtistLayout from "./components/ArtistLayout";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+import VerifyEmail from "./pages/VerifyEmail";
 import Book from "./pages/Book";
 import MyBookings from "./pages/MyBookings";
 import ArtistDashboard from "./pages/ArtistDashboard";
@@ -30,6 +31,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
 
       <Route
         element={

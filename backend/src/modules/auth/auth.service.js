@@ -1,61 +1,176 @@
 import User from "../../models/User.js";
 import generateToken from "../../utils/generateToken.js";
+import { generateSecureToken, hashToken } from "../../utils/secureToken.js";
+import { REFRESH_TOKEN_TTL_MS } from "../../utils/cookieOptions.js";
+import { sendMail, isMailConfigured } from "../../config/mailer.js";
+import { verificationEmail } from "../../utils/emailTemplates.js";
+
+const httpError = (message, statusCode) => {
+    const e = new Error(message);
+    e.statusCode = statusCode;
+    return e;
+};
+
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+const MAX_REFRESH_TOKENS = 10;                   // cap active sessions per user
+
+// The ONLY shape we ever return to the client — never the password hash or
+// any token material stored on the user.
+const safeUser = (user) => ({
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    artistApproval: user.artistApproval,
+    emailVerified: user.emailVerified,
+});
+
+// Stamp a fresh email-verification token onto the user doc (does NOT save) and
+// return the RAW token so the caller can build the email link.
+const setEmailVerifyToken = (user) => {
+    const raw = generateSecureToken();
+    user.emailVerifyTokenHash = hashToken(raw);
+    user.emailVerifyExpires = new Date(Date.now() + EMAIL_VERIFY_TTL_MS);
+    return raw;
+};
+
+const sendVerificationEmail = async (user, rawToken) => {
+    const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
+    const mail = verificationEmail({ name: user.name, verifyUrl });
+    await sendMail({ to: user.email, ...mail });
+};
+
+// Mint an access + refresh token pair. Pushes the hashed refresh token onto the
+// user doc (pruning expired ones and capping the list) but leaves saving to the
+// caller, so we only write to Mongo once.
+const issueTokens = (user) => {
+    const accessToken = generateToken(user._id, user.role);
+
+    const rawRefresh = generateSecureToken();
+    const now = Date.now();
+    const kept = (user.refreshTokens || []).filter((t) => t.expiresAt.getTime() > now);
+    kept.push({
+        tokenHash: hashToken(rawRefresh),
+        expiresAt: new Date(now + REFRESH_TOKEN_TTL_MS),
+        createdAt: new Date(now),
+    });
+    // Keep only the most recent N sessions (oldest drop off).
+    user.refreshTokens = kept.slice(-MAX_REFRESH_TOKENS);
+
+    return { accessToken, refreshToken: rawRefresh };
+};
 
 export const registerUser = async ({ name, email, password, phone, role }) => {
     // 1. Is this email already taken?
     const existing = await User.findOne({ email });
-    if (existing) {
-        const error = new Error("Email already in use");
-        error.statusCode = 409; // 409 = Conflict
-        throw error;
-    }
+    if (existing) throw httpError("Email already in use", 409);
 
-    // 2. Never trust a role from the request body (see note below)
+    // 2. Never trust a role from the request body.
     const allowedRoles = ["client", "artist"];
     const safeRole = allowedRoles.includes(role) ? role : "client";
 
-    // 3. Create the user (password gets hashed automatically by the model hook).
-    //    Artists start as "draft" — they fill their profile, then submit for review.
+    // 3. Create the user (password hashed by the model hook). Artists start as
+    //    "draft" — they fill their profile, then submit for review.
     const user = await User.create({
         name, email, password, phone, role: safeRole,
         ...(safeRole === "artist" ? { artistApproval: "draft" } : {}),
     });
 
-    // 4. Issue a token so they're logged in right after signing up
-    const token = generateToken(user._id, user.role);
+    // 4. Email verification token + tokens for an immediate logged-in session.
+    const rawVerify = setEmailVerifyToken(user);
+    const tokens = issueTokens(user);
+    await user.save();
 
-    // 5. Return a SAFE user object (never the password hash)
-    return {
-        user: {
-            id: user._id, name: user.name, email: user.email,
-            role: user.role, artistApproval: user.artistApproval,
-        },
-        token,
-    };
-}
-
-export const loginUser = async ({ email, password }) => {
-    // 1. Find the user. password has `select:false` in the schema,
-    //    so we must explicitly ask for it with .select("+password")
-    const user = await User.findOne({ email }).select("+password");
-
-    // 2. Use ONE vague error for both cases — don't reveal whether
-    //    the email exists or the password was wrong (prevents account probing)
-    if (!user || !(await user.comparePassword(password))) {
-        const error = new Error("Invalid email or password");
-        error.statusCode = 401; // 401 = Unauthorized
-        throw error;
+    // 5. Send the verification email. Best-effort: a mail outage must NOT fail
+    //    signup — the user is created and can request a resend.
+    try {
+        await sendVerificationEmail(user, rawVerify);
+    } catch (err) {
+        console.error("✉️  Verification email failed to send:", err.message);
     }
 
-    // 3. Issue a fresh token (same helper register uses)
-    const token = generateToken(user._id, user.role);
+    return { user: safeUser(user), ...tokens };
+};
 
-    // 4. Return the SAME safe shape as register — never the password hash
-    return {
-        user: {
-            id: user._id, name: user.name, email: user.email,
-            role: user.role, artistApproval: user.artistApproval,
-        },
-        token,
-    };
-}
+export const loginUser = async ({ email, password }) => {
+    // Need password (select:false) and refreshTokens (select:false) to verify
+    // the login and to append the new session.
+    const user = await User.findOne({ email }).select("+password +refreshTokens");
+
+    // ONE vague error for both cases — don't reveal whether the email exists.
+    if (!user || !(await user.comparePassword(password))) {
+        throw httpError("Invalid email or password", 401);
+    }
+
+    const tokens = issueTokens(user);
+    await user.save();
+
+    return { user: safeUser(user), ...tokens };
+};
+
+// Exchange a valid refresh token for a new access+refresh pair, ROTATING the
+// refresh token (the presented one is removed, a new one issued).
+export const refreshSession = async (rawRefreshToken) => {
+    if (!rawRefreshToken) throw httpError("Not authorized — no refresh token", 401);
+
+    const tokenHash = hashToken(rawRefreshToken);
+    const user = await User.findOne({ "refreshTokens.tokenHash": tokenHash }).select("+refreshTokens");
+    if (!user) throw httpError("Not authorized — invalid session", 401);
+
+    const match = user.refreshTokens.find((t) => t.tokenHash === tokenHash);
+    // Drop the used token (rotation) regardless of outcome.
+    user.refreshTokens = user.refreshTokens.filter((t) => t.tokenHash !== tokenHash);
+
+    if (!match || match.expiresAt.getTime() <= Date.now()) {
+        await user.save();
+        throw httpError("Not authorized — session expired", 401);
+    }
+
+    const tokens = issueTokens(user);
+    await user.save();
+    return { user: safeUser(user), ...tokens };
+};
+
+// Remove a single session (the one tied to this refresh token). Idempotent.
+export const logoutUser = async (rawRefreshToken) => {
+    if (!rawRefreshToken) return;
+    const tokenHash = hashToken(rawRefreshToken);
+    await User.updateOne(
+        { "refreshTokens.tokenHash": tokenHash },
+        { $pull: { refreshTokens: { tokenHash } } },
+    );
+};
+
+// Consume an email-verification token: flip emailVerified and clear the token.
+export const verifyEmail = async (rawToken) => {
+    if (!rawToken || typeof rawToken !== "string") {
+        throw httpError("Invalid or expired verification link", 400);
+    }
+    const tokenHash = hashToken(rawToken);
+    const user = await User.findOne({ emailVerifyTokenHash: tokenHash })
+        .select("+emailVerifyTokenHash +emailVerifyExpires");
+
+    if (!user || !user.emailVerifyExpires || user.emailVerifyExpires.getTime() <= Date.now()) {
+        throw httpError("Invalid or expired verification link", 400);
+    }
+
+    user.emailVerified = true;
+    user.emailVerifyTokenHash = undefined;
+    user.emailVerifyExpires = undefined;
+    await user.save();
+
+    return { user: safeUser(user) };
+};
+
+// Re-send a verification email to the logged-in user.
+export const resendVerification = async (userId) => {
+    const user = await User.findById(userId);
+    if (!user) throw httpError("User not found", 404);
+    if (user.emailVerified) throw httpError("Email is already verified", 409);
+    if (!isMailConfigured()) throw httpError("Email service is not configured", 503);
+
+    const rawVerify = setEmailVerifyToken(user);
+    await user.save();
+    await sendVerificationEmail(user, rawVerify);
+    return { message: "Verification email sent" };
+};

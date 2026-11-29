@@ -27,10 +27,11 @@ const run = async () => {
     if (existing) {
         existing.role = "admin";
         existing.password = password; // re-hashed by the model's pre-save hook
+        existing.emailVerified = true; // admins are trusted — no verification gate
         await existing.save();
         console.log(`✅ Promoted existing user to admin: ${email}`);
     } else {
-        await User.create({ name, email, password, role: "admin" });
+        await User.create({ name, email, password, role: "admin", emailVerified: true });
         console.log(`✅ Created admin: ${email}`);
     }
 

@@ -2,11 +2,35 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import razorpay from "../../config/razorpay.js";
 import Booking from "../../models/Booking.js";
+import { sendMail } from "../../config/mailer.js";
+import { paymentConfirmationEmail } from "../../utils/emailTemplates.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
     e.statusCode = statusCode;
     return e;
+};
+
+// Flip a booking requested → paid exactly once, and email the client on the
+// transition. Returns true only when THIS call did the flip, so callers (the
+// browser /verify AND the Razorpay webhook) never double-send the email.
+const markBookingPaid = async (booking, paymentId) => {
+    if (booking.status !== "requested") return false; // already paid/handled
+
+    booking.status = "paid";
+    booking.payment.paymentId = paymentId;
+    booking.payment.paidAt = new Date();
+    await booking.save();
+
+    // Confirmation email is best-effort — never fail the payment flow on it.
+    try {
+        await booking.populate("client", "name email");
+        const mail = paymentConfirmationEmail({ name: booking.client?.name, booking });
+        if (booking.client?.email) await sendMail({ to: booking.client.email, ...mail });
+    } catch (err) {
+        console.error("✉️  Payment confirmation email failed:", err.message);
+    }
+    return true;
 };
 
 // Load a booking and confirm it belongs to this user
@@ -68,12 +92,44 @@ export const verifyPayment = async (data, user) => {
         throw httpError("Payment verification failed", 400);
     }
 
-    // Idempotent: only move requested → paid once
-    if (booking.status === "requested") {
-        booking.status = "paid";
-        booking.payment.paymentId = razorpay_payment_id;
-        booking.payment.paidAt = new Date();
-        await booking.save();
-    }
+    // Idempotent: flip requested → paid (and email) at most once.
+    await markBookingPaid(booking, razorpay_payment_id);
     return booking;
+};
+
+/**
+ * Razorpay webhook — the AUTHORITATIVE confirmation. The browser's /verify call
+ * can be lost (user closes the tab, network drops) after money is actually
+ * captured; Razorpay retries this webhook until we 2xx, so the booking still
+ * flips to paid. Mounted on the raw body (see app.js) so we can verify the
+ * signature over the exact bytes Razorpay signed.
+ *
+ * @param {Buffer} rawBody  the untouched request body
+ * @param {string} signature  the X-Razorpay-Signature header
+ */
+export const handleWebhook = async (rawBody, signature) => {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret) throw httpError("Webhook not configured", 503);
+
+    const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+    // Constant-time compare to avoid leaking the signature via timing.
+    const ok =
+        expected.length === (signature || "").length &&
+        crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature || ""));
+    if (!ok) throw httpError("Invalid webhook signature", 400);
+
+    const event = JSON.parse(rawBody.toString("utf8"));
+
+    // We care about the money actually being captured.
+    if (event.event === "payment.captured" || event.event === "order.paid") {
+        const payment = event.payload?.payment?.entity;
+        const orderId = payment?.order_id || event.payload?.order?.entity?.id;
+        if (orderId) {
+            const booking = await Booking.findOne({ "payment.orderId": orderId });
+            if (booking) await markBookingPaid(booking, payment?.id);
+        }
+    }
+
+    // Always ack other events so Razorpay stops retrying them.
+    return { received: true };
 };

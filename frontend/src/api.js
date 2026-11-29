@@ -21,7 +21,36 @@ async function getCsrf() {
   return csrfToken || (await fetchCsrf());
 }
 
-async function request(path, { method = "GET", body, _retried = false } = {}) {
+// Endpoints that must NOT trigger the auto-refresh dance (they ARE the auth
+// lifecycle — a 401 here is a real "wrong credentials / no session", not an
+// expired access token).
+const NO_REFRESH = new Set([
+  "/api/auth/refresh",
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/logout",
+]);
+
+// One in-flight refresh shared across concurrent requests, so a burst of 401s
+// (e.g. several queries firing at once) rotates the refresh token only once
+// instead of racing and invalidating each other.
+let refreshing = null;
+
+async function tryRefresh() {
+  if (!refreshing) {
+    refreshing = fetch(`${API}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-CSRF-Token": await getCsrf() },
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+async function request(path, { method = "GET", body, _retried = false, _refreshed = false } = {}) {
   const isWrite = method !== "GET" && method !== "HEAD";
   const headers = {};
   const opts = { method, credentials: "include", headers };
@@ -37,13 +66,20 @@ async function request(path, { method = "GET", body, _retried = false } = {}) {
   // CSRF token can go stale (server restart etc.) — refresh once and retry
   if (res.status === 403 && isWrite && !_retried) {
     csrfToken = null;
-    return request(path, { method, body, _retried: true });
+    return request(path, { method, body, _retried: true, _refreshed });
+  }
+
+  // Access token expired → silently rotate via /auth/refresh and retry once.
+  if (res.status === 401 && !_refreshed && !NO_REFRESH.has(path)) {
+    const ok = await tryRefresh();
+    if (ok) return request(path, { method, body, _retried, _refreshed: true });
   }
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = new Error(data?.message || `Request failed (${res.status})`);
     err.status = res.status;
+    err.code = data?.code; // e.g. EMAIL_NOT_VERIFIED
     throw err;
   }
   return data;
@@ -76,6 +112,8 @@ export const api = {
   login: (body) => request("/api/auth/login", { method: "POST", body }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
   me: () => request("/api/auth/me"),
+  verifyEmail: (token) => request("/api/auth/verify-email", { method: "POST", body: { token } }),
+  resendVerification: () => request("/api/auth/resend-verification", { method: "POST" }),
   // catalog + bookings
   catalog: () => request("/api/catalog"),
   createBooking: (body) => request("/api/bookings", { method: "POST", body }),

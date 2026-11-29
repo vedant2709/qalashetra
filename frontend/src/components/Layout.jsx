@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import VerifyBanner from "./VerifyBanner";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -39,6 +40,7 @@ export default function Layout() {
         </div>
       </header>
       <main className="max-w-3xl mx-auto px-margin py-space-xl">
+        <VerifyBanner />
         <Outlet />
       </main>
     </div>

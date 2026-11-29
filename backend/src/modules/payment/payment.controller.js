@@ -17,3 +17,14 @@ export const verifyPayment = async (req, res, next) => {
         next(error);
     }
 };
+
+// Razorpay → our server. req.body is a raw Buffer (see app.js). No auth/CSRF:
+// authenticity is proven by the HMAC signature, not a cookie.
+export const webhook = async (req, res, next) => {
+    try {
+        const result = await paymentService.handleWebhook(req.body, req.headers["x-razorpay-signature"]);
+        res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};

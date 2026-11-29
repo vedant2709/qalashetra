@@ -7,6 +7,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import paymentRoutes from "./modules/payment/payment.routes.js";
+import { webhook as razorpayWebhook } from "./modules/payment/payment.controller.js";
 import artistRoutes from "./modules/artist/artist.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
@@ -17,6 +18,12 @@ const isProd = process.env.NODE_ENV === "production";
 // --- Global middleware ---
 app.use(helmet());          // secure HTTP headers (CSP, nosniff, hides X-Powered-By, etc.)
 app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));   // exact frontend URL — "*" is rejected when credentials:true
+
+// Razorpay webhook MUST see the raw, unparsed body to verify the HMAC signature,
+// and it carries no cookie/CSRF (it's server-to-server). So it's mounted BEFORE
+// express.json() and BEFORE the CSRF guard, with its own raw body parser.
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), razorpayWebhook);
+
 app.use(express.json({ limit: "10kb" }));   // parse JSON bodies, cap size to block large-payload DoS
 app.use(cookieParser());
 
