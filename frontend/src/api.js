@@ -119,6 +119,8 @@ export const api = {
   createBooking: (body) => request("/api/bookings", { method: "POST", body }),
   myBookings: () => request("/api/bookings/me"),
   getBooking: (id) => request(`/api/bookings/${id}`),
+  applyPromo: (id, code) => request(`/api/bookings/${id}/apply-promo`, { method: "POST", body: { code } }),
+  removePromo: (id) => request(`/api/bookings/${id}/remove-promo`, { method: "POST" }),
   // payments
   createOrder: (bookingId) => request("/api/payments/order", { method: "POST", body: { bookingId } }),
   verifyPayment: (data) => request("/api/payments/verify", { method: "POST", body: data }),
@@ -134,6 +136,10 @@ export const api = {
     request(`/api/admin/bookings/${id}/assign`, { method: "PATCH", body: { artistIds } }),
   updateStatus: (id, status) =>
     request(`/api/admin/bookings/${id}/status`, { method: "PATCH", body: { status } }),
+  // admin: promo codes
+  adminPromos: () => request("/api/admin/promos"),
+  createPromo: (body) => request("/api/admin/promos", { method: "POST", body }),
+  updatePromo: (id, body) => request(`/api/admin/promos/${id}`, { method: "PATCH", body }),
   // artist
   artistDashboard: () => request("/api/artist/dashboard"),
   artistProfile: () => request("/api/artist/profile"),

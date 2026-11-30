@@ -16,6 +16,7 @@ import ArtistProfile from "./pages/ArtistProfile";
 import AdminQueue from "./pages/admin/AdminQueue";
 import AdminLeads from "./pages/admin/AdminLeads";
 import AdminArtists from "./pages/admin/AdminArtists";
+import AdminPromos from "./pages/admin/AdminPromos";
 
 export default function App() {
   const { loading, user } = useAuth();
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/admin/queue" element={<AdminQueue />} />
         <Route path="/admin/leads" element={<AdminLeads />} />
         <Route path="/admin/artists" element={<AdminArtists />} />
+        <Route path="/admin/promos" element={<AdminPromos />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

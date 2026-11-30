@@ -1,4 +1,5 @@
 import * as adminService from "./admin.service.js";
+import * as promoService from "../promo/promo.service.js";
 import { listQuerySchema, artistQuerySchema } from "./admin.validation.js";
 
 export const listBookings = async (req, res, next) => {
@@ -61,6 +62,33 @@ export const updateStatus = async (req, res, next) => {
     try {
         const booking = await adminService.updateStatus(req.params.id, req.body.status);
         res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// --- Promo codes ---
+export const listPromos = async (req, res, next) => {
+    try {
+        res.json({ promos: await promoService.listPromos() });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const createPromo = async (req, res, next) => {
+    try {
+        const promo = await promoService.createPromo(req.body, req.user._id);
+        res.status(201).json({ promo });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updatePromo = async (req, res, next) => {
+    try {
+        const promo = await promoService.updatePromo(req.params.id, req.body);
+        res.json({ promo });
     } catch (error) {
         next(error);
     }

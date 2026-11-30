@@ -3,6 +3,7 @@ import protect from "../../middleware/protect.js";
 import authorize from "../../middleware/authorize.js";
 import { validate } from "../../middleware/validate.js";
 import { assignSchema, statusSchema, approvalSchema } from "./admin.validation.js";
+import { createPromoSchema, updatePromoSchema } from "../promo/promo.validation.js";
 import * as admin from "./admin.controller.js";
 
 const router = express.Router();
@@ -17,5 +18,10 @@ router.get("/artists", admin.listArtists);      // all artists (+ approval & pro
 router.patch("/bookings/:id/assign", validate(assignSchema), admin.assignArtists);
 router.patch("/bookings/:id/status", validate(statusSchema), admin.updateStatus);
 router.patch("/artists/:id/approval", validate(approvalSchema), admin.setApproval);
+
+// Promo codes
+router.get("/promos", admin.listPromos);
+router.post("/promos", validate(createPromoSchema), admin.createPromo);
+router.patch("/promos/:id", validate(updatePromoSchema), admin.updatePromo);
 
 export default router;

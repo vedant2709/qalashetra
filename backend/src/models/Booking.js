@@ -60,7 +60,10 @@ const bookingSchema = new mongoose.Schema(
 
         // Server-computed, so the client can't guess the staffing or tamper the price
         recommendedArtists: { type: Number, min: 0 },                 // guests ÷ ratio
-        totalPrice: { type: Number, required: true, min: 0 },         // sum of lineTotals
+        subtotal: { type: Number, required: true, min: 0 },           // sum of lineTotals (pre-discount)
+        discountAmount: { type: Number, default: 0, min: 0 },         // ₹ off, from an applied promo code
+        promoCode: { type: String, trim: true, uppercase: true },     // the applied code, if any
+        totalPrice: { type: Number, required: true, min: 0 },         // PAYABLE = subtotal − discountAmount
 
         // Lifecycle: created as "requested" even before payment (lead capture)
         status: {

@@ -40,6 +40,10 @@ export default function AdminLayout() {
               <span className="material-symbols-outlined text-[18px]">palette</span>
               <span className="hidden sm:inline">Artists</span>
             </NavLink>
+            <NavLink to="/admin/promos" className={link}>
+              <span className="material-symbols-outlined text-[18px]">sell</span>
+              <span className="hidden sm:inline">Promos</span>
+            </NavLink>
             <button
               onClick={onLogout}
               className="ml-2 flex items-center gap-1.5 text-label-md font-label-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer"

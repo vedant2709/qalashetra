@@ -1157,6 +1157,174 @@ async function run() {
         eq(sub.data.approval, "pending", "now pending");
     });
 
+    console.log("\n── Promo codes ──");
+
+    const uniqueCode = () => ("PR" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36)).toUpperCase();
+    async function createPromo(adminJar, body) {
+        const csrf = await csrfFor(adminJar);
+        return req(adminJar, "POST", "/api/admin/promos", { csrf, body });
+    }
+    async function applyPromo(jar, id, code) {
+        const csrf = await csrfFor(jar);
+        return req(jar, "POST", `/api/bookings/${id}/apply-promo`, { csrf, body: { code } });
+    }
+    async function removePromo(jar, id) {
+        const csrf = await csrfFor(jar);
+        return req(jar, "POST", `/api/bookings/${id}/remove-promo`, { csrf });
+    }
+
+    await test("admin creates a flat promo → 201", async () => {
+        const admin = await registerAdmin();
+        const r = await createPromo(admin, { code: uniqueCode(), discountType: "flat", discountValue: 500 });
+        eq(r.status, 201, "status");
+        eq(r.data.promo.discountValue, 500, "value stored");
+    });
+
+    await test("non-admin cannot create a promo → 403", async () => {
+        const client = await registerClient();
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/admin/promos", {
+            csrf, body: { code: uniqueCode(), discountType: "flat", discountValue: 100 },
+        });
+        eq(r.status, 403, "status");
+    });
+
+    await test("duplicate promo code → 409", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 100 });
+        const r = await createPromo(admin, { code, discountType: "flat", discountValue: 200 });
+        eq(r.status, 409, "status");
+    });
+
+    await test("percent discount > 100 rejected → 400", async () => {
+        const admin = await registerAdmin();
+        const r = await createPromo(admin, { code: uniqueCode(), discountType: "percent", discountValue: 150 });
+        eq(r.status, 400, "status");
+    });
+
+    await test("admin lists promos → 200", async () => {
+        const admin = await registerAdmin();
+        await createPromo(admin, { code: uniqueCode(), discountType: "flat", discountValue: 100 });
+        const r = await req(admin, "GET", "/api/admin/promos");
+        eq(r.status, 200, "status");
+        assert(Array.isArray(r.data.promos) && r.data.promos.length > 0, "promos listed");
+    });
+
+    await test("apply flat code → payable drops by the amount", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 500 });
+        const client = await registerClient();
+        const id = await makeBooking(client); // mehndi upto_5 = 2500
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 200, "status");
+        eq(r.data.booking.subtotal, 2500, "subtotal unchanged");
+        eq(r.data.booking.discountAmount, 500, "discount");
+        eq(r.data.booking.totalPrice, 2000, "payable = subtotal − discount");
+    });
+
+    await test("apply percent code with cap → discount capped at maxDiscount", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "percent", discountValue: 50, maxDiscount: 300 });
+        const client = await registerClient();
+        const id = await makeBooking(client); // 50% of 2500 = 1250, capped to 300
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 200, "status");
+        eq(r.data.booking.discountAmount, 300, "capped to maxDiscount");
+        eq(r.data.booking.totalPrice, 2200, "payable");
+    });
+
+    await test("lowercase code is normalized and applies", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 100 });
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const r = await applyPromo(client, id, code.toLowerCase());
+        eq(r.status, 200, "status");
+        eq(r.data.booking.discountAmount, 100, "applied despite lowercase input");
+    });
+
+    await test("invalid promo code → 400", async () => {
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const r = await applyPromo(client, id, "NOSUCHCODE123");
+        eq(r.status, 400, "status");
+    });
+
+    await test("code below min order value → 400", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 100, minOrderValue: 5000 });
+        const client = await registerClient();
+        const id = await makeBooking(client); // 2500 < 5000
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 400, "status");
+    });
+
+    await test("expired code → 400", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, {
+            code, discountType: "flat", discountValue: 100,
+            expiresAt: new Date(Date.now() - 86400000).toISOString(),
+        });
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 400, "status");
+    });
+
+    await test("deactivated code → 400", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        const c = await createPromo(admin, { code, discountType: "flat", discountValue: 100 });
+        const csrf = await csrfFor(admin);
+        await req(admin, "PATCH", `/api/admin/promos/${c.data.promo._id}`, { csrf, body: { active: false } });
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 400, "status");
+    });
+
+    await test("remove promo restores the full price", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 500 });
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        await applyPromo(client, id, code);
+        const r = await removePromo(client, id);
+        eq(r.status, 200, "status");
+        eq(r.data.booking.discountAmount, 0, "discount cleared");
+        eq(r.data.booking.totalPrice, 2500, "full price restored");
+    });
+
+    await test("single-use code can't be used twice → 400", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 100, usageLimit: 1 });
+        const c1 = await registerClient();
+        const r1 = await applyPromo(c1, await makeBooking(c1), code);
+        eq(r1.status, 200, "first use ok");
+        const c2 = await registerClient();
+        const r2 = await applyPromo(c2, await makeBooking(c2), code);
+        eq(r2.status, 400, "second use blocked (limit reached)");
+    });
+
+    await test("cannot apply a promo to a paid booking → 409", async () => {
+        const admin = await registerAdmin();
+        const code = uniqueCode();
+        await createPromo(admin, { code, discountType: "flat", discountValue: 100 });
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
+        const r = await applyPromo(client, id, code);
+        eq(r.status, 409, "status");
+    });
+
     // ---------- verdict ----------
     const pass = results.filter((r) => r.state === "pass").length;
     const fail = results.filter((r) => r.state === "fail").length;

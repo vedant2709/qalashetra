@@ -144,23 +144,119 @@ export default function MyBookings() {
               </div>
 
               {b.status === "requested" && b.contactPreference === "pay" && (
-                <button
-                  onClick={() => handlePay(b._id)}
-                  disabled={payingId === b._id}
-                  className="btn-primary w-full mt-3 py-2.5"
-                >
-                  {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(b.totalPrice)} now`}
-                </button>
+                <>
+                  <PromoSection booking={b} onChange={load} />
+                  <button
+                    onClick={() => handlePay(b._id)}
+                    disabled={payingId === b._id}
+                    className="btn-primary w-full mt-3 py-2.5"
+                  >
+                    {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(b.totalPrice)} now`}
+                  </button>
+                </>
               )}
 
-              <div className="mt-3 flex items-center justify-between border-t border-outline-variant/30 pt-3">
-                <span className="font-body-sm text-body-sm text-on-surface-variant">Total</span>
-                <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
+              <div className="mt-3 border-t border-outline-variant/30 pt-3 space-y-1">
+                {b.discountAmount > 0 && (
+                  <>
+                    <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
+                      <span>Subtotal</span>
+                      <span>{RUPEE(b.subtotal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-body-sm text-tertiary">
+                      <span>Discount{b.promoCode ? ` · ${b.promoCode}` : ""}</span>
+                      <span>−{RUPEE(b.discountAmount)}</span>
+                    </div>
+                  </>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    {b.discountAmount > 0 ? "Total payable" : "Total"}
+                  </span>
+                  <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
+                </div>
               </div>
             </div>
           );
         })
       )}
+    </div>
+  );
+}
+
+// Promo code entry for an unpaid booking. Discount is applied server-side; we
+// refetch via onChange() so the breakdown + Pay amount update.
+function PromoSection({ booking, onChange }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const apply = async () => {
+    if (!code.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.applyPromo(booking._id, code.trim());
+      setCode("");
+      onChange();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.removePromo(booking._id);
+      onChange();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A code is already applied → show it with a remove action.
+  if (booking.promoCode) {
+    return (
+      <div className="mt-3 flex items-center justify-between rounded-xl border border-tertiary/30 bg-tertiary-container/30 px-3 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-body-sm text-on-surface">
+          <span className="material-symbols-outlined text-[18px] text-tertiary">sell</span>
+          Code <strong className="font-semibold">{booking.promoCode}</strong> applied — you saved {RUPEE(booking.discountAmount)}
+        </span>
+        <button
+          onClick={remove}
+          disabled={busy}
+          className="text-label-md font-label-md text-on-surface-variant hover:text-error transition disabled:opacity-60"
+        >
+          Remove
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3">
+      <div className="flex gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => e.key === "Enter" && apply()}
+          placeholder="Promo code"
+          className="flex-1 rounded-xl border border-outline-variant/60 bg-surface px-3 py-2 text-body-md uppercase tracking-wide placeholder:normal-case placeholder:tracking-normal focus:border-secondary outline-none"
+        />
+        <button
+          onClick={apply}
+          disabled={busy || !code.trim()}
+          className="rounded-xl border border-secondary/60 px-4 text-label-md font-label-md text-secondary hover:bg-secondary/10 transition disabled:opacity-50"
+        >
+          {busy ? "…" : "Apply"}
+        </button>
+      </div>
+      {error && <p className="mt-1.5 text-body-sm text-error">{error}</p>}
     </div>
   );
 }

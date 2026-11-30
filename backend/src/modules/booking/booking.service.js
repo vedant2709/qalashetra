@@ -36,9 +36,10 @@ export const createBooking = async (clientId, input) => {
         };
     });
 
-    const totalPrice = builtItems.reduce((sum, it) => sum + it.lineTotal, 0);
+    const subtotal = builtItems.reduce((sum, it) => sum + it.lineTotal, 0);
 
-    // status defaults to "requested" (lead captured before payment)
+    // status defaults to "requested" (lead captured before payment).
+    // No promo yet → payable == subtotal; a promo later lowers totalPrice.
     return Booking.create({
         client: clientId,
         occasion,
@@ -47,7 +48,9 @@ export const createBooking = async (clientId, input) => {
         location,
         items: builtItems,
         recommendedArtists,
-        totalPrice,
+        subtotal,
+        discountAmount: 0,
+        totalPrice: subtotal,
         contactPreference: contactPreference ?? "pay",
         notes,
     });
