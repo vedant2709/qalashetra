@@ -1,57 +1,51 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
 /**
- * Production email transport (SMTP via Nodemailer).
+ * Transactional email via Resend's HTTP API.
  *
- * Configured entirely from env so the same code works with Gmail, SES,
- * Mailtrap, Postmark SMTP, etc. Follows the project's "only wire up when keys
- * exist" pattern (same as Razorpay/Cloudinary): if SMTP isn't configured we log
- * a warning at boot and sendMail() throws a clear 503-style error, instead of
- * crashing the whole app.
+ * Chosen over SMTP because it has no "authorized IP" restriction — it works
+ * from Render / any cloud host the moment the sending domain is verified (no
+ * egress-IP allowlisting). Follows the project's "only wire up when keys exist"
+ * pattern: without RESEND_API_KEY we log a warning at boot and sendMail() throws
+ * a clear 503-style error instead of crashing the app.
  *
- *   SMTP_HOST      e.g. smtp.gmail.com
- *   SMTP_PORT      587 (STARTTLS) or 465 (implicit TLS)
- *   SMTP_SECURE    "true" for port 465, otherwise "false"
- *   SMTP_USER      SMTP username
- *   SMTP_PASS      SMTP password / app password
- *   EMAIL_FROM     e.g. "Qalashetra <no-reply@qalashetra.com>"
+ *   RESEND_API_KEY   from resend.com → API Keys
+ *   EMAIL_FROM       e.g. "Qalashetra <no-reply@playarena.work>" (verified domain)
  */
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE } = process.env;
+const apiKey = process.env.RESEND_API_KEY;
 
-let transporter = null;
+let resend = null;
 
-if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
-    transporter = nodemailer.createTransport({
-        host: SMTP_HOST,
-        port: Number(SMTP_PORT) || 587,
-        secure: SMTP_SECURE === "true", // true => port 465; false => STARTTLS on 587
-        auth: { user: SMTP_USER, pass: SMTP_PASS },
-    });
-
-    // Non-blocking boot check so misconfiguration surfaces early in the logs.
-    transporter.verify().then(
-        () => console.log("📧 SMTP transport ready"),
-        (err) => console.error("⚠️  SMTP verify failed:", err.message),
-    );
+if (apiKey) {
+    resend = new Resend(apiKey);
+    console.log("📧 Resend email configured");
 } else {
-    console.warn("⚠️  SMTP_HOST / SMTP_USER / SMTP_PASS not set — email sending is disabled.");
+    console.warn("⚠️  RESEND_API_KEY not set — email sending is disabled.");
 }
 
-export const isMailConfigured = () => transporter !== null;
+export const isMailConfigured = () => resend !== null;
 
 /**
- * Send one transactional email. Throws (statusCode 503) if SMTP isn't
- * configured so callers can decide whether that's fatal (resend) or
- * best-effort (registration).
+ * Send one transactional email. Throws (statusCode 503) if Resend isn't
+ * configured, or (statusCode 502) if Resend rejects the send — so callers can
+ * decide whether that's fatal (resend) or best-effort (registration).
  */
 export const sendMail = async ({ to, subject, html, text }) => {
-    if (!transporter) {
+    if (!resend) {
         const err = new Error("Email service is not configured");
         err.statusCode = 503;
         throw err;
     }
-    const from = process.env.EMAIL_FROM || "Qalashetra <no-reply@qalashetra.com>";
-    return transporter.sendMail({ from, to, subject, html, text });
+    const from = process.env.EMAIL_FROM || "Qalashetra <no-reply@playarena.work>";
+
+    // The SDK resolves with { data, error } instead of throwing on API errors.
+    const { data, error } = await resend.emails.send({ from, to, subject, html, text });
+    if (error) {
+        const err = new Error(error.message || "Failed to send email");
+        err.statusCode = 502;
+        throw err;
+    }
+    return data; // { id: "..." }
 };
 
-export default transporter;
+export default resend;

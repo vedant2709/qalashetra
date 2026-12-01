@@ -43,18 +43,10 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      # --- Brevo SMTP (non-secret values baked in; login/key are secrets) ---
-      - key: SMTP_HOST
-        value: smtp-relay.brevo.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_SECURE
-        value: "false"
+      # --- Email (Resend) — EMAIL_FROM baked in; API key is a secret ---
       - key: EMAIL_FROM
         value: Qalashetra <no-reply@playarena.work>
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      - key: RESEND_API_KEY
         sync: false
 
   # --- Frontend (static site) ---
