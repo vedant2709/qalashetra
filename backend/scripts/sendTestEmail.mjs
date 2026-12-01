@@ -27,9 +27,7 @@ const mail = verificationEmail({
 try {
     const info = await sendMail({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text });
     console.log(`✅ Sent to ${to}`);
-    console.log(`   messageId: ${info.messageId}`);
-    if (info.accepted?.length) console.log(`   accepted:  ${info.accepted.join(", ")}`);
-    if (info.rejected?.length) console.log(`   rejected:  ${info.rejected.join(", ")}`);
+    if (info?.id) console.log(`   id: ${info.id}`);
     process.exit(0);
 } catch (err) {
     console.error("❌ Send failed:", err.message);

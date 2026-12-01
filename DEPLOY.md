@@ -47,12 +47,8 @@ frontend service works even though the blueprint file lives in `backend/`.
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | *(secret)* | test keys for staging |
 | `RAZORPAY_WEBHOOK_SECRET` | *(secret)* | must match the webhook you register (see §3) |
 | `CLOUDINARY_CLOUD_NAME` / `API_KEY` / `API_SECRET` | *(secret)* | portfolio uploads |
-| `SMTP_HOST` | `smtp-relay.brevo.com` | baked in |
-| `SMTP_PORT` | `587` | baked in |
-| `SMTP_SECURE` | `false` | baked in |
 | `EMAIL_FROM` | `Qalashetra <no-reply@playarena.work>` | baked in |
-| `SMTP_USER` | *(secret)* | Brevo SMTP login (`…@smtp-brevo.com`) |
-| `SMTP_PASS` | *(secret)* | Brevo SMTP key |
+| `RESEND_API_KEY` | *(secret)* | Resend API key (resend.com → API Keys) |
 
 > **Free plan note:** free Render web services sleep after ~15 min idle and
 > cold-start on the next request (~30s). Razorpay retries webhooks, so a paid
@@ -95,15 +91,20 @@ static sites are CDN-served and don't sleep.
 
 ---
 
-## 4. Email deliverability (Brevo + Namecheap DNS)
+## 4. Email deliverability (Resend + Namecheap DNS)
 
-Already configured: domain `playarena.work` authenticated in Brevo (DKIM green),
-DMARC present. **Still TODO for production inboxing:** add Brevo to the SPF
-record at Namecheap (one `v=spf1` record only — merge, don't add a second):
+Email is sent via **Resend** (HTTP API — no SMTP, no IP allowlisting, works from
+Render out of the box). Setup:
 
-```
-v=spf1 include:spf.brevo.com include:spf.efwd.registrar-servers.com ~all
-```
+1. resend.com → **Domains → Add Domain** → `playarena.work`.
+2. Add the DNS records Resend shows (DKIM `TXT`, an SPF `TXT` + `MX` on the
+   `send.` sending subdomain, and a DMARC `TXT`) at **Namecheap**. Resend's SPF
+   lives on the `send.playarena.work` subdomain, so it doesn't collide with the
+   root SPF.
+3. resend.com → **API Keys → Create** → set as `RESEND_API_KEY` (Render + local `.env`).
+4. `EMAIL_FROM=Qalashetra <no-reply@playarena.work>`.
+
+Verify delivery any time with: `npm run test:email -- you@example.com`.
 
 ---
 
