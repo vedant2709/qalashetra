@@ -15,6 +15,8 @@ export default function Book() {
   const [occasion, setOccasion] = useState("");
   const [guestCount, setGuestCount] = useState(100);
   const [eventDate, setEventDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [contactPreference, setContactPreference] = useState("pay");
@@ -29,8 +31,6 @@ export default function Book() {
     api.catalog().then(setCatalog).catch((e) => setError(e.message));
   }, []);
 
-  const recommendedArtists = Math.max(1, Math.ceil((Number(guestCount) || 0) / 50));
-
   const toggleService = (key) => {
     setSelected((prev) => {
       const next = { ...prev };
@@ -39,7 +39,8 @@ export default function Book() {
       } else {
         const svc = catalog.services[key];
         const firstPkg = Object.keys(svc.packages)[0];
-        next[key] = { packageId: firstPkg, quantity: svc.teamSized ? recommendedArtists : 1 };
+        // Single-artist model: one artist per service.
+        next[key] = { packageId: firstPkg, quantity: 1 };
       }
       return next;
     });
@@ -66,18 +67,15 @@ export default function Book() {
     };
   }, [eventDate]);
 
-  // Customer-friendly status pill for a service on the chosen date. Hides raw
-  // counts; "need" is the recommended team size (team-sized services scale with
-  // guest count). Returns null when there's no date yet.
+  // Customer-friendly status pill for a service on the chosen date. Single-artist
+  // model, so a service is simply Available (≥1 free) or Not available. Hides raw
+  // counts. Returns null when there's no date yet.
   const statusFor = (key) => {
     if (!eventDate) return null;
     const a = availability?.[key];
     if (checking || !a) return { text: "Checking…", cls: "text-on-surface-variant" };
-    const svc = catalog.services[key];
-    const need = svc.teamSized ? recommendedArtists : 1;
     if (a.total === 0 || a.remaining === 0)
       return { text: `Not available ${a.total === 0 ? "" : "on " + shortDate(eventDate)}`.trim(), cls: "text-on-surface-variant" };
-    if (a.remaining < need) return { text: "Limited", style: { color: "#b26a00" } };
     return { text: "Available", cls: "text-tertiary" };
   };
 
@@ -102,6 +100,8 @@ export default function Book() {
         occasion,
         guestCount: Number(guestCount),
         eventDate,
+        startTime,
+        endTime,
         location: { address, city },
         contactPreference,
         items,
@@ -120,8 +120,9 @@ export default function Book() {
   if (error && !catalog) return <div className="text-on-error-container">{error}</div>;
   if (!catalog) return <div className="text-on-surface-variant">Loading catalog…</div>;
 
+  const timeValid = startTime && endTime && endTime > startTime;
   const canSubmit =
-    occasion && eventDate && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
+    occasion && eventDate && timeValid && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
 
   return (
     <div className="space-y-5 pb-28">
@@ -149,7 +150,7 @@ export default function Book() {
           onChange={(e) => setGuestCount(e.target.value)}
         />
         <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-          We'll size the team for you — ~{recommendedArtists} artist(s) for {guestCount || 0} guests.
+          Helps us plan — one dedicated artist will cover your event.
         </p>
       </Section>
 
@@ -224,7 +225,29 @@ export default function Book() {
             <label className="text-label-md font-label-md text-on-surface-variant">City</label>
             <input className="input mt-1" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Pune" />
           </div>
+          <div>
+            <label className="text-label-md font-label-md text-on-surface-variant">Start time</label>
+            <input
+              type="time"
+              className="input mt-1"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-label-md font-label-md text-on-surface-variant">End time</label>
+            <input
+              type="time"
+              className="input mt-1"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+            />
+          </div>
         </div>
+
+        {startTime && endTime && endTime <= startTime && (
+          <p className="mt-2 font-body-sm text-body-sm text-error">End time must be after start time.</p>
+        )}
 
         {eventDate && (
           <p className="mt-2 font-body-sm text-body-sm text-on-surface-variant">

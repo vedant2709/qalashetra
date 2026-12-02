@@ -47,6 +47,13 @@ const bookingSchema = new mongoose.Schema(
         guestCount: { type: Number, required: true, min: 1 },
         eventDate: { type: Date, required: true },
 
+        // Event window, captured from the client as 24h "HH:mm" strings. Optional
+        // in the schema (not `required`) so bookings created before this field
+        // existed still re-save cleanly on promo/payment updates; NEW bookings
+        // must supply both — enforced in the create validation.
+        startTime: { type: String, trim: true, match: [/^([01]\d|2[0-3]):[0-5]\d$/, "Invalid start time"] },
+        endTime: { type: String, trim: true, match: [/^([01]\d|2[0-3]):[0-5]\d$/, "Invalid end time"] },
+
         location: {
             address: { type: String, trim: true, required: true },
             city: { type: String, trim: true },
@@ -66,10 +73,11 @@ const bookingSchema = new mongoose.Schema(
         promoCode: { type: String, trim: true, uppercase: true },     // the applied code, if any
         totalPrice: { type: Number, required: true, min: 0 },         // PAYABLE = subtotal − firstBookingDiscount − discountAmount
 
-        // Lifecycle: created as "requested" even before payment (lead capture)
+        // Lifecycle: created as "requested" even before payment (lead capture).
+        // "in_progress" = an assigned artist tapped Start; "completed" = tapped End.
         status: {
             type: String,
-            enum: ["requested", "assigned", "paid", "completed", "cancelled"],
+            enum: ["requested", "assigned", "paid", "in_progress", "completed", "cancelled"],
             default: "requested",
             index: true, // admin queue filters by this
         },
@@ -91,6 +99,13 @@ const bookingSchema = new mongoose.Schema(
         // Filled by admin on the Assign screen (artists are Users with role "artist")
         assignedArtists: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
         assignedAt: { type: Date }, // set when an artist is assigned
+
+        // Artist check-in / check-out — the exact instants Start/End were tapped,
+        // our source of truth for attendance and overtime. overtimeMinutes = how
+        // many minutes past the client's end time the artist actually finished.
+        startedAt: { type: Date },
+        endedAt: { type: Date },
+        overtimeMinutes: { type: Number, default: 0, min: 0 },
 
         // Free-text for custom requests / the "Custom Quote" escape hatch
         notes: { type: String, trim: true, maxlength: 1000 },

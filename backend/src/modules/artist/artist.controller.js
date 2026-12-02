@@ -44,3 +44,21 @@ export const uploadPortfolio = async (req, res, next) => {
         next(error);
     }
 };
+
+export const startGig = async (req, res, next) => {
+    try {
+        const booking = await artistService.startGig(req.user._id, req.params.id);
+        res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const endGig = async (req, res, next) => {
+    try {
+        const booking = await artistService.endGig(req.user._id, req.params.id);
+        res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};

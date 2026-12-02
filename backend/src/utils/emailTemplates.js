@@ -58,6 +58,15 @@ export const paymentConfirmationEmail = ({ name, booking }) => {
     const eventDate = booking.eventDate
         ? new Date(booking.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
         : "—";
+    // "9:00 AM – 1:00 PM" from the stored 24h "HH:mm" strings, if present.
+    const to12h = (t) => {
+        if (!t) return "";
+        const [h, m] = t.split(":").map(Number);
+        const ap = h < 12 ? "AM" : "PM";
+        return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${ap}`;
+    };
+    const eventTime = booking.startTime && booking.endTime ? `${to12h(booking.startTime)} – ${to12h(booking.endTime)}` : "";
+    const eventWhen = eventTime ? `${eventDate}, ${eventTime}` : eventDate;
 
     return {
         subject: `Payment confirmed — your ${BRAND} booking is in 🎉`,
@@ -72,13 +81,13 @@ export const paymentConfirmationEmail = ({ name, booking }) => {
                     <td style="padding:12px 0 0;border-top:1px solid #eceae8;font-weight:700;color:#1b140f;text-align:right">${INR(booking.totalPrice)}</td></tr>
              </table>
              <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:18px 0 0">
-                Event date: <strong style="color:#4a423d">${eventDate}</strong><br>
+                Event: <strong style="color:#4a423d">${eventWhen}</strong><br>
                 Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
              </p>`,
         ),
         text:
             `Payment received, ${name || "there"}!\n\n` +
             `Your ${BRAND} booking is confirmed. Total paid: ${INR(booking.totalPrice)}.\n` +
-            `Event date: ${eventDate}\nBooking ref: ${booking._id}\n`,
+            `Event: ${eventWhen}\nBooking ref: ${booking._id}\n`,
     };
 };

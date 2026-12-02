@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { payForBooking } from "../lib/pay";
+import { timeRange } from "../lib/time";
 import PromoSection from "../components/PromoSection";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -35,6 +36,13 @@ const CLIENT_STATUS = {
     tone: "good",
     note: (b) =>
       `Your ${b.assignedArtists?.length > 1 ? "artists are" : "artist is"} booked and ready for your event. See you there!`,
+  },
+  in_progress: {
+    label: "In progress",
+    pill: "bg-tertiary-container text-on-tertiary-container",
+    icon: "brush",
+    tone: "good",
+    note: () => "Your event is underway — your artist has checked in. Enjoy!",
   },
   completed: {
     label: "Completed",
@@ -119,13 +127,14 @@ export default function MyBookings() {
                 </span>
               </div>
               <div className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                {new Date(b.eventDate).toLocaleDateString()} · {b.location?.city || b.location?.address}
+                {new Date(b.eventDate).toLocaleDateString()}
+                {timeRange(b.startTime, b.endTime) && ` · ${timeRange(b.startTime, b.endTime)}`} · {b.location?.city || b.location?.address}
               </div>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {b.items.map((it, i) => (
                   <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
-                    {it.packageLabel} ×{it.quantity}
+                    {it.packageLabel}{it.quantity > 1 && ` ×${it.quantity}`}
                   </span>
                 ))}
               </div>

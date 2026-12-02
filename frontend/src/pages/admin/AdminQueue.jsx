@@ -1,24 +1,29 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "../../api";
+import { timeRange } from "../../lib/time";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const STATUS = {
   requested: "bg-secondary-container text-on-secondary-container",
   assigned: "bg-primary/10 text-primary",
   paid: "bg-primary text-on-primary",
+  in_progress: "bg-tertiary-container text-on-tertiary-container",
   completed: "bg-surface-variant text-on-surface-variant",
   cancelled: "bg-error-container text-on-error-container",
 };
+const STATUS_LABEL = { in_progress: "In progress" };
 // Allowed next statuses (mirrors the backend pay-first transition rules).
 // paid → assigned happens via the Assign action, not a status button.
+// assigned → in_progress → completed is driven by the artist's Start/End taps.
 const NEXT = {
   requested: ["paid", "cancelled"],
   paid: ["cancelled"],
   assigned: ["completed", "cancelled"],
+  in_progress: ["completed", "cancelled"],
   completed: [],
   cancelled: [],
 };
-const FILTERS = ["paid", "requested", "assigned", "completed", "cancelled", "all"];
+const FILTERS = ["paid", "requested", "assigned", "in_progress", "completed", "cancelled", "all"];
 
 export default function AdminQueue() {
   const [filter, setFilter] = useState("paid");
@@ -105,7 +110,7 @@ export default function AdminQueue() {
                 : "border-outline-variant/60 text-on-surface-variant"
             }`}
           >
-            {f}
+            {STATUS_LABEL[f] || f}
           </button>
         ))}
       </div>
@@ -139,12 +144,13 @@ export default function AdminQueue() {
                       {b.client?.phone ? ` · ${b.client.phone}` : ""}
                     </div>
                     <div className="font-body-sm text-body-sm text-on-surface-variant">
-                      {new Date(b.eventDate).toLocaleDateString()} · {b.location?.city || b.location?.address}
+                      {new Date(b.eventDate).toLocaleDateString()}
+                      {timeRange(b.startTime, b.endTime) && ` · ${timeRange(b.startTime, b.endTime)}`} · {b.location?.city || b.location?.address}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
                     <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full capitalize font-semibold ${STATUS[b.status]}`}>
-                      {b.status}
+                      {STATUS_LABEL[b.status] || b.status}
                     </span>
                     <span className="text-label-sm font-label-sm text-on-surface-variant capitalize">
                       via {b.contactPreference}
@@ -155,7 +161,7 @@ export default function AdminQueue() {
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {b.items.map((it, i) => (
                     <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
-                      {it.packageLabel} ×{it.quantity}
+                      {it.packageLabel}{it.quantity > 1 && ` ×${it.quantity}`}
                     </span>
                   ))}
                 </div>

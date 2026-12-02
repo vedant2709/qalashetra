@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { payForBooking } from "../lib/pay";
+import { timeRange } from "../lib/time";
 import PromoSection from "../components/PromoSection";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -63,14 +64,15 @@ export default function Checkout() {
           </div>
         </div>
         <div className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-          {new Date(booking.eventDate).toLocaleDateString()} · {booking.location?.city || booking.location?.address}
+          {new Date(booking.eventDate).toLocaleDateString()}
+          {timeRange(booking.startTime, booking.endTime) && ` · ${timeRange(booking.startTime, booking.endTime)}`} · {booking.location?.city || booking.location?.address}
         </div>
 
         {/* Line items */}
         <div className="mt-4 space-y-2">
           {booking.items.map((it, i) => (
             <div key={i} className="flex items-center justify-between text-body-sm">
-              <span className="text-on-surface">{it.packageLabel} <span className="text-on-surface-variant">×{it.quantity}</span></span>
+              <span className="text-on-surface">{it.packageLabel}{it.quantity > 1 && <span className="text-on-surface-variant"> ×{it.quantity}</span>}</span>
               <span className="text-on-surface">{RUPEE(it.lineTotal)}</span>
             </div>
           ))}

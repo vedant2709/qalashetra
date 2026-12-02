@@ -18,6 +18,7 @@ import AdminQueue from "./pages/admin/AdminQueue";
 import AdminLeads from "./pages/admin/AdminLeads";
 import AdminArtists from "./pages/admin/AdminArtists";
 import AdminPromos from "./pages/admin/AdminPromos";
+import AdminEarnings from "./pages/admin/AdminEarnings";
 
 export default function App() {
   const { loading, user } = useAuth();
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="/admin/leads" element={<AdminLeads />} />
         <Route path="/admin/artists" element={<AdminArtists />} />
         <Route path="/admin/promos" element={<AdminPromos />} />
+        <Route path="/admin/earnings" element={<AdminEarnings />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

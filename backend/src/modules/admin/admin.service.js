@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
 import ArtistProfile from "../../models/ArtistProfile.js";
+import { PLATFORM_COMMISSION_RATE } from "../../config/platform.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
@@ -16,6 +17,7 @@ const ALLOWED_TRANSITIONS = {
     requested: ["paid", "cancelled"],
     paid: ["cancelled"],
     assigned: ["completed", "cancelled"],
+    in_progress: ["completed", "cancelled"], // artist started; admin can still close/cancel
     completed: [],
     cancelled: [],
 };
@@ -107,6 +109,38 @@ export const assignArtists = async (bookingId, artistIds) => {
     booking.assignedAt = new Date();
     await booking.save();
     return booking;
+};
+
+/**
+ * Platform earnings — the admin's view of the commission cut. Mirrors the exact
+ * per-artist split each artist sees on their dashboard (equal share of the total,
+ * minus commission), so the platform cut here always ties out with artist payouts.
+ *   completed = money already earned (events that finished)
+ *   upcoming  = collected but the event hasn't completed yet (paid/assigned/in-progress)
+ */
+export const getEarnings = async () => {
+    const bookings = await Booking.find({
+        status: { $in: ["paid", "assigned", "in_progress", "completed"] },
+    }).select("totalPrice assignedArtists status");
+
+    const bucket = () => ({ count: 0, revenue: 0, platformCut: 0, artistPayouts: 0 });
+    const completed = bucket();
+    const upcoming = bucket();
+
+    for (const b of bookings) {
+        const n = b.assignedArtists?.length || 1;
+        const share = b.totalPrice / n;
+        const feePer = Math.round(share * PLATFORM_COMMISSION_RATE);
+        const payoutPer = Math.round(share) - feePer;
+
+        const target = b.status === "completed" ? completed : upcoming;
+        target.count += 1;
+        target.revenue += b.totalPrice;
+        target.platformCut += feePer * n;
+        target.artistPayouts += payoutPer * n;
+    }
+
+    return { commissionRate: PLATFORM_COMMISSION_RATE, completed, upcoming };
 };
 
 export const updateStatus = async (bookingId, status) => {

@@ -1,23 +1,52 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { timeRange, eventInstantMs, clockIST } from "../lib/time";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const GRACE_MIN = 15;
 const STATUS = {
   assigned: "bg-secondary-container text-on-secondary-container",
+  in_progress: "bg-tertiary-container text-on-tertiary-container",
   completed: "bg-surface-variant text-on-surface-variant",
 };
+const STATUS_LABEL = { assigned: "Upcoming", in_progress: "In progress", completed: "Completed" };
 
 export default function ArtistDashboard() {
   const { user } = useAuth();
   const approved = user?.artistApproval === "approved";
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const [busyId, setBusyId] = useState("");
+
+  const load = useCallback(() => {
+    api.artistDashboard().then(setData).catch((e) => setError(e.message));
+  }, []);
 
   useEffect(() => {
-    if (approved) api.artistDashboard().then(setData).catch((e) => setError(e.message));
-  }, [approved]);
+    if (approved) load();
+  }, [approved, load]);
+
+  // Re-tick every 30s so a time-gated Start button unlocks on its own.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  const act = async (fn, id) => {
+    setBusyId(id);
+    setError("");
+    try {
+      await fn(id);
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusyId("");
+    }
+  };
 
   // Dashboard is locked until an admin approves the artist
   if (!approved) {
@@ -87,18 +116,19 @@ export default function ArtistDashboard() {
                       {g.occasion} · {g.guestCount} guests
                     </div>
                     <div className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                      {new Date(g.eventDate).toLocaleDateString()} · {g.location?.city || g.location?.address} · Host: {g.clientName}
+                      {new Date(g.eventDate).toLocaleDateString()}
+                      {timeRange(g.startTime, g.endTime) && ` · ${timeRange(g.startTime, g.endTime)}`} · {g.location?.city || g.location?.address} · Host: {g.clientName}
                     </div>
                   </div>
-                  <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full capitalize font-semibold ${STATUS[g.status] || "bg-surface-variant"}`}>
-                    {g.status === "assigned" ? "Upcoming" : "Completed"}
+                  <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full font-semibold ${STATUS[g.status] || "bg-surface-variant"}`}>
+                    {STATUS_LABEL[g.status] || g.status}
                   </span>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {g.items.map((it, i) => (
                     <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
-                      {it.packageLabel} ×{it.quantity}
+                      {it.packageLabel}{it.quantity > 1 && ` ×${it.quantity}`}
                     </span>
                   ))}
                 </div>
@@ -118,6 +148,59 @@ export default function ArtistDashboard() {
                     <span className="tabular-nums">{RUPEE(g.payout)}</span>
                   </div>
                 </div>
+
+                {/* Time-gated check-in / check-out */}
+                {(() => {
+                  const startMs = eventInstantMs(g.eventDate, g.startTime);
+                  const opensMs = startMs != null ? startMs - GRACE_MIN * 60000 : null;
+                  const canStart = g.status === "assigned" && opensMs != null && now >= opensMs;
+                  const overtime = g.overtimeMinutes || 0;
+                  return (
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      {g.status === "assigned" && (
+                        <>
+                          <button
+                            onClick={() => act(api.startGig, g._id)}
+                            disabled={!canStart || busyId === g._id}
+                            className="btn-primary px-5 py-2.5 disabled:opacity-50"
+                          >
+                            {busyId === g._id ? "Starting…" : "Start gig"}
+                          </button>
+                          {!canStart && opensMs != null && (
+                            <span className="text-body-sm text-on-surface-variant">
+                              Unlocks at {clockIST(new Date(opensMs))} (15 min before start)
+                            </span>
+                          )}
+                        </>
+                      )}
+
+                      {g.status === "in_progress" && (
+                        <>
+                          <button
+                            onClick={() => act(api.endGig, g._id)}
+                            disabled={busyId === g._id}
+                            className="rounded-xl border border-error/60 px-5 py-2.5 text-label-md font-label-md text-error hover:bg-error/10 transition disabled:opacity-50"
+                          >
+                            {busyId === g._id ? "Ending…" : "End gig"}
+                          </button>
+                          <span className="text-body-sm text-tertiary font-medium">
+                            Started {clockIST(g.startedAt)}
+                          </span>
+                        </>
+                      )}
+
+                      {g.status === "completed" && (g.startedAt || g.endedAt) && (
+                        <span className="text-body-sm text-on-surface-variant">
+                          {g.startedAt && `Started ${clockIST(g.startedAt)}`}
+                          {g.endedAt && ` · Ended ${clockIST(g.endedAt)}`}
+                          {overtime > GRACE_MIN && (
+                            <span className="text-error font-medium"> · Ran {overtime} min over</span>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             ))}
           </div>

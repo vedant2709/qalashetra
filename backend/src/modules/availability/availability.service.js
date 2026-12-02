@@ -14,7 +14,7 @@ const httpError = (message, statusCode) => {
 // An artist is "busy" on a date only once they've actually been ASSIGNED to a
 // gig that day (one gig per artist per date, v1 rule). A paid-but-unassigned
 // booking does NOT make anyone busy — the artist is free until admin assigns him.
-const BUSY_STATUSES = ["assigned", "completed"];
+const BUSY_STATUSES = ["assigned", "in_progress", "completed"];
 
 // [startOfDay, nextDay) in UTC for a YYYY-MM-DD (or any date-ish) input.
 const dayRange = (input) => {
