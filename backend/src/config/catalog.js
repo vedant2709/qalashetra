@@ -10,14 +10,16 @@
 
 export const OCCASIONS = ["wedding", "birthday", "corporate", "party"];
 
-// Staffing rule from the mockup: one artist per N guests (team-sized services).
+// Single-artist model: every booking is staffed by exactly one artist per
+// service, regardless of guest count. (Kept for reference; no longer used to
+// scale the team.)
 export const GUESTS_PER_ARTIST = 50;
 
 export const CATALOG = {
     caricature: {
         label: "Caricature",
         pricingType: "duration",   // Type A
-        teamSized: true,           // quantity defaults to the recommended artist count
+        teamSized: false,          // single-artist model: one artist per booking
         packages: {
             mini_2h: { label: "Mini · 2 hrs", price: 2500 },
             half_4h: { label: "Half Day · 4 hrs", price: 4000 },
@@ -27,7 +29,7 @@ export const CATALOG = {
     livepainting: {
         label: "Live Painting",
         pricingType: "duration",   // Type A
-        teamSized: true,
+        teamSized: false,          // single-artist model: one artist per booking
         packages: {
             mini_2h: { label: "Mini · 2 hrs", price: 5000 },
             half_4h: { label: "Half Day · 4 hrs", price: 8000 },

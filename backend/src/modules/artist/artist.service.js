@@ -1,13 +1,80 @@
+import mongoose from "mongoose";
 import ArtistProfile from "../../models/ArtistProfile.js";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
 import cloudinary, { configured } from "../../config/cloudinary.js";
-import { PLATFORM_COMMISSION_RATE } from "../../config/platform.js";
+import {
+    PLATFORM_COMMISSION_RATE,
+    CHECKIN_GRACE_MINUTES,
+    IST_OFFSET_MINUTES,
+} from "../../config/platform.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
     e.statusCode = statusCode;
     return e;
+};
+
+// Absolute instant for a wall-clock "HH:mm" on the booking's event day, read in
+// IST (clients enter local Indian times; eventDate holds the calendar day). We
+// take the day from eventDate's UTC parts and shift the chosen time back by the
+// IST offset to get the true UTC instant.
+const eventInstant = (eventDate, hhmm) => {
+    const [h, m] = String(hhmm).split(":").map(Number);
+    const d = new Date(eventDate);
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m) - IST_OFFSET_MINUTES * 60000);
+};
+
+const fmtIST = (d) =>
+    d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+
+// Load a booking that is actually assigned to this artist, or 404.
+const loadMyGig = async (userId, bookingId) => {
+    if (!mongoose.isValidObjectId(bookingId)) throw httpError("Gig not found", 404);
+    const booking = await Booking.findOne({ _id: bookingId, assignedArtists: userId });
+    if (!booking) throw httpError("Gig not found or not assigned to you", 404);
+    return booking;
+};
+
+// Artist taps Start. Allowed only once the window opens (15 min before the
+// client's start time); the server is authoritative so a tampered device clock
+// can't unlock it early. Records the exact tap time.
+export const startGig = async (userId, bookingId) => {
+    const booking = await loadMyGig(userId, bookingId);
+    if (booking.status !== "assigned") {
+        throw httpError(`This gig can't be started — it is ${booking.status}`, 409);
+    }
+    if (!booking.startTime) throw httpError("This booking has no start time set", 409);
+
+    const opensAt = new Date(eventInstant(booking.eventDate, booking.startTime).getTime() - CHECKIN_GRACE_MINUTES * 60000);
+    if (Date.now() < opensAt.getTime()) {
+        throw httpError(`Too early — you can start from ${fmtIST(opensAt)} (15 min before the event)`, 409);
+    }
+
+    booking.startedAt = new Date();
+    booking.status = "in_progress";
+    await booking.save();
+    return booking;
+};
+
+// Artist taps End. Allowed any time after they've started (early finishes are
+// fine). Records the exact tap time and how many minutes past the scheduled end
+// it was — anything beyond the grace window is billable overtime.
+export const endGig = async (userId, bookingId) => {
+    const booking = await loadMyGig(userId, bookingId);
+    if (booking.status !== "in_progress") {
+        throw httpError(`This gig can't be ended — it is ${booking.status}`, 409);
+    }
+
+    const now = new Date();
+    booking.endedAt = now;
+    if (booking.endTime) {
+        const end = eventInstant(booking.eventDate, booking.endTime);
+        booking.overtimeMinutes = Math.max(0, Math.round((now.getTime() - end.getTime()) / 60000));
+    }
+    booking.status = "completed";
+    await booking.save();
+    return booking;
 };
 
 export const getMyProfile = async (userId) => {
@@ -42,7 +109,7 @@ const artistShare = (booking) => {
 export const getDashboard = async (userId) => {
     const bookings = await Booking.find({
         assignedArtists: userId,
-        status: { $in: ["assigned", "completed"] },
+        status: { $in: ["assigned", "in_progress", "completed"] },
     })
         .sort({ eventDate: 1 })
         .populate("client", "name");
@@ -54,9 +121,14 @@ export const getDashboard = async (userId) => {
             occasion: b.occasion,
             guestCount: b.guestCount,
             eventDate: b.eventDate,
+            startTime: b.startTime,
+            endTime: b.endTime,
             location: b.location,
             items: b.items,
             status: b.status,
+            startedAt: b.startedAt,
+            endedAt: b.endedAt,
+            overtimeMinutes: b.overtimeMinutes,
             clientName: b.client?.name || "Host",
             artistCount: b.assignedArtists.length,
             totalPrice: b.totalPrice,

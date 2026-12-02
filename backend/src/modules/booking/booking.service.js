@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
-import { CATALOG, GUESTS_PER_ARTIST } from "../../config/catalog.js";
+import { CATALOG } from "../../config/catalog.js";
 import { FIRST_BOOKING_DISCOUNT_PERCENT } from "../../config/platform.js";
 
 const httpError = (message, statusCode) => {
@@ -10,10 +10,10 @@ const httpError = (message, statusCode) => {
 };
 
 export const createBooking = async (client, input) => {
-    const { occasion, guestCount, eventDate, location, contactPreference, notes, items } = input;
+    const { occasion, guestCount, eventDate, startTime, endTime, location, contactPreference, notes, items } = input;
 
-    // Staffing recommendation (mockup rule): one artist per N guests, min 1
-    const recommendedArtists = Math.max(1, Math.ceil(guestCount / GUESTS_PER_ARTIST));
+    // Single-artist model: every booking is staffed by exactly one artist.
+    const recommendedArtists = 1;
 
     // Build each line item FROM THE CATALOG — prices never come from the client
     const builtItems = items.map((sel) => {
@@ -23,8 +23,8 @@ export const createBooking = async (client, input) => {
         const pkg = service.packages[sel.packageId];
         if (!pkg) throw httpError(`Unknown package "${sel.packageId}" for ${sel.service}`, 400);
 
-        // Team-sized services default to the recommended artist count; others to 1
-        const quantity = sel.quantity ?? (service.teamSized ? recommendedArtists : 1);
+        // Always one artist per service — any client-sent quantity is ignored.
+        const quantity = 1;
 
         return {
             service: sel.service,
@@ -55,6 +55,8 @@ export const createBooking = async (client, input) => {
         occasion,
         guestCount,
         eventDate,
+        startTime,
+        endTime,
         location,
         items: builtItems,
         recommendedArtists,

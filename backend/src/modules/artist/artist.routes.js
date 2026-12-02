@@ -4,7 +4,7 @@ import protect from "../../middleware/protect.js";
 import authorize from "../../middleware/authorize.js";
 import { validate } from "../../middleware/validate.js";
 import { updateProfileSchema } from "./artist.validation.js";
-import { getProfile, getDashboard, updateProfile, uploadPortfolio, submitForApproval } from "./artist.controller.js";
+import { getProfile, getDashboard, updateProfile, uploadPortfolio, submitForApproval, startGig, endGig } from "./artist.controller.js";
 
 const router = express.Router();
 
@@ -41,5 +41,9 @@ router.get("/profile", getProfile);
 router.put("/profile", validate(updateProfileSchema), updateProfile);
 router.post("/portfolio", uploadPdf, uploadPortfolio);
 router.post("/submit", submitForApproval);
+
+// Time-gated check-in / check-out on an assigned gig (window enforced server-side)
+router.post("/gigs/:id/start", startGig);
+router.post("/gigs/:id/end", endGig);
 
 export default router;

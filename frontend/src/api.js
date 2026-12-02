@@ -129,6 +129,7 @@ export const api = {
   adminBookings: (status) =>
     request(`/api/admin/bookings${status ? `?status=${status}` : ""}`),
   adminLeads: () => request("/api/admin/leads"),
+  adminEarnings: () => request("/api/admin/earnings"),
   adminArtists: (status) =>
     request(`/api/admin/artists${status ? `?status=${status}` : ""}`),
   setArtistApproval: (id, status) =>
@@ -143,6 +144,8 @@ export const api = {
   updatePromo: (id, body) => request(`/api/admin/promos/${id}`, { method: "PATCH", body }),
   // artist
   artistDashboard: () => request("/api/artist/dashboard"),
+  startGig: (id) => request(`/api/artist/gigs/${id}/start`, { method: "POST" }),
+  endGig: (id) => request(`/api/artist/gigs/${id}/end`, { method: "POST" }),
   artistProfile: () => request("/api/artist/profile"),
   updateArtistProfile: (body) => request("/api/artist/profile", { method: "PUT", body }),
   uploadPortfolio: (file) => uploadFile("/api/artist/portfolio", file),

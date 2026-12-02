@@ -9,17 +9,29 @@ const itemSchema = z.object({
     quantity: z.number().int().min(1).max(50).optional(), // artist/package count
 });
 
-export const createBookingSchema = z.object({
-    occasion: z.enum(OCCASIONS),
-    guestCount: z.number().int().min(1).max(100000),
-    eventDate: z.coerce
-        .date()
-        .refine((d) => d.getTime() > Date.now(), "Event date must be in the future"),
-    location: z.object({
-        address: z.string().trim().min(1, "Address is required"),
-        city: z.string().trim().optional(),
-    }),
-    contactPreference: z.enum(["pay", "whatsapp", "callback"]).optional(),
-    notes: z.string().trim().max(1000).optional(),
-    items: z.array(itemSchema).min(1, "At least one service is required"),
-});
+// 24-hour clock time, e.g. "09:30", "14:00".
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const createBookingSchema = z
+    .object({
+        occasion: z.enum(OCCASIONS),
+        guestCount: z.number().int().min(1).max(100000),
+        eventDate: z.coerce
+            .date()
+            .refine((d) => d.getTime() > Date.now(), "Event date must be in the future"),
+        startTime: z.string().regex(HHMM, "Start time must be in HH:mm (24h) format"),
+        endTime: z.string().regex(HHMM, "End time must be in HH:mm (24h) format"),
+        location: z.object({
+            address: z.string().trim().min(1, "Address is required"),
+            city: z.string().trim().optional(),
+        }),
+        contactPreference: z.enum(["pay", "whatsapp", "callback"]).optional(),
+        notes: z.string().trim().max(1000).optional(),
+        items: z.array(itemSchema).min(1, "At least one service is required"),
+    })
+    // Zero-padded HH:mm compares correctly as plain strings. (Overnight events
+    // that cross midnight aren't supported yet.)
+    .refine((d) => d.endTime > d.startTime, {
+        message: "End time must be after start time",
+        path: ["endTime"],
+    });

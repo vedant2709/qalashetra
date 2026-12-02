@@ -26,6 +26,14 @@ export const listLeads = async (req, res, next) => {
     }
 };
 
+export const getEarnings = async (req, res, next) => {
+    try {
+        res.json(await adminService.getEarnings());
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const listArtists = async (req, res, next) => {
     try {
         const parsed = artistQuerySchema.safeParse(req.query);

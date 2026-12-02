@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { timeRange } from "../../lib/time";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
 function waLink(lead) {
   const phone = (lead.client?.phone || "").replace(/\D/g, "");
   if (!phone) return null;
-  const items = lead.items.map((it) => `${it.packageLabel} ×${it.quantity}`).join(", ");
+  const items = lead.items.map((it) => `${it.packageLabel}${it.quantity > 1 ? ` ×${it.quantity}` : ""}`).join(", ");
   const msg =
     `Hi ${lead.client?.name || ""}, this is Qalashetra about your ${lead.occasion} ` +
-    `on ${new Date(lead.eventDate).toLocaleDateString()} for ${lead.guestCount} guests.\n` +
+    `on ${new Date(lead.eventDate).toLocaleDateString()}${timeRange(lead.startTime, lead.endTime) ? ` (${timeRange(lead.startTime, lead.endTime)})` : ""} for ${lead.guestCount} guests.\n` +
     `Services: ${items}. Total: ${RUPEE(lead.totalPrice)}. ` +
     `Shall we confirm your artist(s)?`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
@@ -63,6 +64,7 @@ export default function AdminLeads() {
                     </div>
                     <div className="font-body-sm text-body-sm text-on-surface-variant capitalize mt-1">
                       {b.occasion} · {b.guestCount} guests · {new Date(b.eventDate).toLocaleDateString()}
+                      {timeRange(b.startTime, b.endTime) && ` · ${timeRange(b.startTime, b.endTime)}`}
                     </div>
                   </div>
                   <span className="text-label-sm font-label-sm px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container capitalize font-semibold">
@@ -73,7 +75,7 @@ export default function AdminLeads() {
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {b.items.map((it, i) => (
                     <span key={i} className="text-label-sm font-label-sm bg-surface-container text-on-surface-variant rounded-full px-2.5 py-1">
-                      {it.packageLabel} ×{it.quantity}
+                      {it.packageLabel}{it.quantity > 1 && ` ×${it.quantity}`}
                     </span>
                   ))}
                 </div>

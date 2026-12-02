@@ -14,6 +14,7 @@ router.use(protect, authorize("admin"));
 router.get("/bookings", admin.listBookings);   // Request Queue (?status=requested)
 router.get("/leads", admin.listLeads);          // unpaid warm leads
 router.get("/artists", admin.listArtists);      // all artists (+ approval & profile)
+router.get("/earnings", admin.getEarnings);     // platform commission earnings
 
 router.patch("/bookings/:id/assign", validate(assignSchema), admin.assignArtists);
 router.patch("/bookings/:id/status", validate(statusSchema), admin.updateStatus);
