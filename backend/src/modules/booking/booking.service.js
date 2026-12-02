@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import { CATALOG, GUESTS_PER_ARTIST } from "../../config/catalog.js";
+import { FIRST_BOOKING_DISCOUNT_PERCENT } from "../../config/platform.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
@@ -8,7 +9,7 @@ const httpError = (message, statusCode) => {
     return e;
 };
 
-export const createBooking = async (clientId, input) => {
+export const createBooking = async (client, input) => {
     const { occasion, guestCount, eventDate, location, contactPreference, notes, items } = input;
 
     // Staffing recommendation (mockup rule): one artist per N guests, min 1
@@ -38,10 +39,19 @@ export const createBooking = async (clientId, input) => {
 
     const subtotal = builtItems.reduce((sum, it) => sum + it.lineTotal, 0);
 
+    // One-time welcome offer: auto-apply 10% off if this client's email hasn't
+    // yet claimed it. It stays a quote until the booking is paid (that's when the
+    // offer is actually consumed — see markBookingPaid), so an abandoned, unpaid
+    // booking never burns it.
+    const firstBookingDiscount = client.firstBookingDiscountUsed
+        ? 0
+        : Math.round((subtotal * FIRST_BOOKING_DISCOUNT_PERCENT) / 100);
+
     // status defaults to "requested" (lead captured before payment).
-    // No promo yet → payable == subtotal; a promo later lowers totalPrice.
+    // No promo yet → payable == subtotal − any welcome discount; a promo later
+    // stacks on top and lowers totalPrice further.
     return Booking.create({
-        client: clientId,
+        client: client._id,
         occasion,
         guestCount,
         eventDate,
@@ -49,8 +59,9 @@ export const createBooking = async (clientId, input) => {
         items: builtItems,
         recommendedArtists,
         subtotal,
+        firstBookingDiscount,
         discountAmount: 0,
-        totalPrice: subtotal,
+        totalPrice: subtotal - firstBookingDiscount,
         contactPreference: contactPreference ?? "pay",
         notes,
     });

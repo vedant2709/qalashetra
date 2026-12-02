@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import { useAuth } from "../auth/AuthContext";
-import { payForBooking } from "../lib/pay";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const shortDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export default function Book() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,6 +19,11 @@ export default function Book() {
   const [city, setCity] = useState("");
   const [contactPreference, setContactPreference] = useState("pay");
   const [selected, setSelected] = useState({}); // service -> { packageId, quantity }
+
+  // Advisory, auto-fetched availability for the chosen date. Shown as a status
+  // pill on each service card (Available / Limited / Not available). Not enforced.
+  const [availability, setAvailability] = useState(null); // { [service]: {label,total,remaining,available} }
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     api.catalog().then(setCatalog).catch((e) => setError(e.message));
@@ -44,6 +47,39 @@ export default function Book() {
 
   const pickPackage = (key, packageId) =>
     setSelected((prev) => ({ ...prev, [key]: { ...prev[key], packageId } }));
+
+  // Auto-check availability whenever the event date changes — no button to press.
+  useEffect(() => {
+    if (!eventDate) {
+      setAvailability(null);
+      return;
+    }
+    let cancelled = false;
+    setChecking(true);
+    api
+      .checkAvailability(eventDate)
+      .then((res) => !cancelled && setAvailability(res.services))
+      .catch(() => !cancelled && setAvailability(null))
+      .finally(() => !cancelled && setChecking(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [eventDate]);
+
+  // Customer-friendly status pill for a service on the chosen date. Hides raw
+  // counts; "need" is the recommended team size (team-sized services scale with
+  // guest count). Returns null when there's no date yet.
+  const statusFor = (key) => {
+    if (!eventDate) return null;
+    const a = availability?.[key];
+    if (checking || !a) return { text: "Checking…", cls: "text-on-surface-variant" };
+    const svc = catalog.services[key];
+    const need = svc.teamSized ? recommendedArtists : 1;
+    if (a.total === 0 || a.remaining === 0)
+      return { text: `Not available ${a.total === 0 ? "" : "on " + shortDate(eventDate)}`.trim(), cls: "text-on-surface-variant" };
+    if (a.remaining < need) return { text: "Limited", style: { color: "#b26a00" } };
+    return { text: "Available", cls: "text-tertiary" };
+  };
 
   const total = useMemo(() => {
     if (!catalog) return 0;
@@ -71,17 +107,9 @@ export default function Book() {
         items,
       });
 
-      // "Pay now" → open Razorpay. If cancelled/failed, the booking is still
-      // saved (as a lead) and can be paid later from My Bookings.
-      if (contactPreference === "pay") {
-        try {
-          await payForBooking(booking._id, user);
-        } catch {
-          navigate("/bookings");
-          return;
-        }
-      }
-      navigate("/bookings");
+      // "Pay now" → go to the review/checkout step (order summary + promo code
+      // + Pay button → Razorpay). Leads (whatsapp/callback) go to My Bookings.
+      navigate(contactPreference === "pay" ? `/checkout/${booking._id}` : "/bookings");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -145,6 +173,19 @@ export default function Book() {
                   />
                   <span className="font-label-lg text-label-lg text-primary">{svc.label}</span>
                   <span className="font-body-sm text-body-sm text-on-surface-variant">· {svc.pricingType}</span>
+                  {(() => {
+                    const st = statusFor(key);
+                    if (!st) return null;
+                    return (
+                      <span
+                        className={`ml-auto inline-flex items-center gap-1.5 text-label-sm font-label-md ${st.cls || ""}`}
+                        style={st.style}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                        {st.text}
+                      </span>
+                    );
+                  })()}
                 </label>
                 {sel && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -172,13 +213,25 @@ export default function Book() {
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="text-label-md font-label-md text-on-surface-variant">Event date</label>
-            <input type="date" className="input mt-1" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+            <input
+              type="date"
+              className="input mt-1"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+            />
           </div>
           <div>
             <label className="text-label-md font-label-md text-on-surface-variant">City</label>
             <input className="input mt-1" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Pune" />
           </div>
         </div>
+
+        {eventDate && (
+          <p className="mt-2 font-body-sm text-body-sm text-on-surface-variant">
+            Availability for {shortDate(eventDate)} is shown on each service above. You can still book either way — we'll confirm your artists.
+          </p>
+        )}
+
         <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Address / venue</label>
         <input className="input mt-1" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Venue address" />
 

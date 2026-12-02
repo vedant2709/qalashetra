@@ -37,6 +37,11 @@ const userSchema = new mongoose.Schema(
             enum: ["draft", "pending", "approved", "rejected"],
         },
 
+        // First-booking 10% offer: flipped true once this client PAYS a booking
+        // that carried the welcome discount. Keyed to the user (and thus their
+        // unique email), so the offer can never be claimed a second time.
+        firstBookingDiscountUsed: { type: Boolean, default: false },
+
         // --- Email verification (soft gate) ---
         // Unverified users can log in, but are blocked from booking/paying until
         // they click the link we email at signup.

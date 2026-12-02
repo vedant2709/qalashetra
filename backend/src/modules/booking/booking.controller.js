@@ -3,8 +3,9 @@ import * as promoService from "../promo/promo.service.js";
 
 export const createBooking = async (req, res, next) => {
     try {
-        // client comes from req.user (set by protect) — never from the body
-        const booking = await bookingService.createBooking(req.user._id, req.body);
+        // client comes from req.user (set by protect) — never from the body.
+        // Pass the whole user so the service can check welcome-offer eligibility.
+        const booking = await bookingService.createBooking(req.user, req.body);
         res.status(201).json({ booking });
     } catch (error) {
         next(error);
