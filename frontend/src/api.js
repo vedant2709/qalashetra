@@ -116,6 +116,7 @@ export const api = {
   resendVerification: () => request("/api/auth/resend-verification", { method: "POST" }),
   // catalog + bookings
   catalog: () => request("/api/catalog"),
+  checkAvailability: (date) => request(`/api/catalog/availability?date=${encodeURIComponent(date)}`),
   createBooking: (body) => request("/api/bookings", { method: "POST", body }),
   myBookings: () => request("/api/bookings/me"),
   getBooking: (id) => request(`/api/bookings/${id}`),

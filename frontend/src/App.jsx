@@ -10,6 +10,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import VerifyEmail from "./pages/VerifyEmail";
 import Book from "./pages/Book";
+import Checkout from "./pages/Checkout";
 import MyBookings from "./pages/MyBookings";
 import ArtistDashboard from "./pages/ArtistDashboard";
 import ArtistProfile from "./pages/ArtistProfile";
@@ -42,6 +43,7 @@ export default function App() {
         }
       >
         <Route path="/book" element={<Book />} />
+        <Route path="/checkout/:id" element={<Checkout />} />
         <Route path="/bookings" element={<MyBookings />} />
       </Route>
 

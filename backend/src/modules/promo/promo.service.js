@@ -88,7 +88,8 @@ export const applyPromoToBooking = async (booking, rawCode) => {
 
     booking.promoCode = code;
     booking.discountAmount = discount;
-    booking.totalPrice = booking.subtotal - discount;
+    // The welcome offer (if any) still applies — the code stacks on top of it.
+    booking.totalPrice = booking.subtotal - (booking.firstBookingDiscount || 0) - discount;
     await booking.save();
     return booking;
 };
@@ -103,7 +104,8 @@ export const removePromoFromBooking = async (booking) => {
         await releaseUse(booking.promoCode);
         booking.promoCode = undefined;
         booking.discountAmount = 0;
-        booking.totalPrice = booking.subtotal;
+        // Removing the code leaves the welcome offer (if any) intact.
+        booking.totalPrice = booking.subtotal - (booking.firstBookingDiscount || 0);
         await booking.save();
     }
     return booking;

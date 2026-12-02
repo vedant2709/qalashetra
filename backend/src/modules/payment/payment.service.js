@@ -2,6 +2,7 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import razorpay from "../../config/razorpay.js";
 import Booking from "../../models/Booking.js";
+import User from "../../models/User.js";
 import { sendMail } from "../../config/mailer.js";
 import { paymentConfirmationEmail } from "../../utils/emailTemplates.js";
 
@@ -21,6 +22,16 @@ const markBookingPaid = async (booking, paymentId) => {
     booking.payment.paymentId = paymentId;
     booking.payment.paidAt = new Date();
     await booking.save();
+
+    // If this paid booking carried the one-time welcome discount, consume it now
+    // so this client's email never qualifies again. Conditional update keeps it
+    // idempotent across the browser /verify + webhook double-confirmation.
+    if (booking.firstBookingDiscount > 0) {
+        await User.updateOne(
+            { _id: booking.client, firstBookingDiscountUsed: { $ne: true } },
+            { $set: { firstBookingDiscountUsed: true } }
+        );
+    }
 
     // Confirmation email is best-effort — never fail the payment flow on it.
     try {

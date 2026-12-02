@@ -12,6 +12,7 @@ import artistRoutes from "./modules/artist/artist.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { CATALOG, OCCASIONS } from "./config/catalog.js";
+import { getAvailability } from "./modules/availability/availability.service.js";
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
 
@@ -67,6 +68,17 @@ app.get("/api/health", (req, res) => {
 // --- Public catalog (services, packages, prices) for the booking page ---
 app.get("/api/catalog", (req, res) => {
     res.json({ occasions: OCCASIONS, services: CATALOG });
+});
+
+// --- Availability check: how many artists are free per service on a date ---
+// Read-only / advisory (the "Check availability" button). Nothing is reserved.
+app.get("/api/catalog/availability", async (req, res, next) => {
+    try {
+        if (!req.query.date) return res.status(400).json({ message: "A date is required" });
+        res.json(await getAvailability(req.query.date));
+    } catch (err) {
+        next(err);
+    }
 });
 
 // --- Routes (csrf guard applies to state-changing requests; it skips GET/HEAD) ---
