@@ -27,7 +27,7 @@ const CLIENT_STATUS = {
     icon: "check_circle",
     tone: "good",
     note: () =>
-      "Payment received — you’re all set! We’re now hand-picking a verified artist for your event. Their profile will appear here shortly, backed by our arrival guarantee.",
+      "Payment received — you’re all set! We’re now hand-picking a verified artist for your event, backed by our arrival guarantee.",
   },
   assigned: {
     label: "Artist confirmed",
@@ -77,18 +77,21 @@ export default function MyBookings() {
     load();
   }, [load]);
 
-  const handlePay = async (id) => {
+  const handlePay = async (id, phase = "advance") => {
     setPayingId(id);
     setError("");
     try {
-      await payForBooking(id, user);
-      load(); // refresh — booking is now "Confirmed"
+      await payForBooking(id, user, phase);
+      load(); // refresh — booking is now "Confirmed" / "Fully paid"
     } catch (e) {
       if (e.message !== "Payment cancelled") setError(e.message);
     } finally {
       setPayingId(null);
     }
   };
+
+  // Indicative 40% advance for a not-yet-paid booking (server locks the exact amount).
+  const advanceOf = (total) => Math.round((total * 40) / 100);
 
   if (error) return <div className="text-on-error-container">{error}</div>;
   if (!bookings) return <div className="text-on-surface-variant">Loading…</div>;
@@ -156,12 +159,32 @@ export default function MyBookings() {
               {b.status === "requested" && b.contactPreference === "pay" && (
                 <>
                   <PromoSection booking={b} onChange={load} />
+                  <p className="mt-3 text-body-sm text-on-surface-variant">
+                    Pay <b className="text-on-surface">{RUPEE(advanceOf(b.totalPrice))}</b> now (40% advance) to confirm.
+                    The remaining <b className="text-on-surface">{RUPEE(b.totalPrice - advanceOf(b.totalPrice))}</b> is due after your event.
+                  </p>
                   <button
-                    onClick={() => handlePay(b._id)}
+                    onClick={() => handlePay(b._id, "advance")}
                     disabled={payingId === b._id}
-                    className="btn-primary w-full mt-3 py-2.5"
+                    className="btn-primary w-full mt-2 py-2.5"
                   >
-                    {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(b.totalPrice)} now`}
+                    {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(advanceOf(b.totalPrice))} advance (40%)`}
+                  </button>
+                </>
+              )}
+
+              {b.status === "completed" && b.paymentStatus === "advance_paid" && b.balanceAmount > 0 && (
+                <>
+                  <p className="mt-3 text-body-sm text-on-surface-variant">
+                    Your event is done. Final payment: <b className="text-on-surface">{RUPEE(b.balanceAmount)}</b> balance
+                    (you already paid {RUPEE(b.advanceAmount)} advance).
+                  </p>
+                  <button
+                    onClick={() => handlePay(b._id, "balance")}
+                    disabled={payingId === b._id}
+                    className="btn-primary w-full mt-2 py-2.5"
+                  >
+                    {payingId === b._id ? "Opening payment…" : `Pay balance ${RUPEE(b.balanceAmount)}`}
                   </button>
                 </>
               )}
@@ -193,6 +216,25 @@ export default function MyBookings() {
                   </span>
                   <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
                 </div>
+
+                {b.paymentStatus === "advance_paid" && (
+                  <>
+                    <div className="flex items-center justify-between text-body-sm text-tertiary">
+                      <span>Advance paid (40%)</span>
+                      <span>{RUPEE(b.advanceAmount)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
+                      <span>Balance due{b.status === "completed" ? " now" : " after event"}</span>
+                      <span>{RUPEE(b.balanceAmount)}</span>
+                    </div>
+                  </>
+                )}
+                {b.paymentStatus === "fully_paid" && (
+                  <div className="flex items-center justify-between text-body-sm text-tertiary font-medium">
+                    <span>✓ Fully paid</span>
+                    <span>{RUPEE(b.totalPrice)}</span>
+                  </div>
+                )}
               </div>
             </div>
           );

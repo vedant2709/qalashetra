@@ -1,6 +1,5 @@
 import express from "express";
 import protect from "../../middleware/protect.js";
-import requireVerifiedEmail from "../../middleware/requireVerifiedEmail.js";
 import { validate } from "../../middleware/validate.js";
 import { createBookingSchema } from "./booking.validation.js";
 import { applyPromoSchema } from "../promo/promo.validation.js";
@@ -10,8 +9,10 @@ const router = express.Router();
 
 router.use(protect); // every booking route requires a logged-in user
 
-// Creating a booking commits to money → require a verified email.
-router.post("/", requireVerifiedEmail, validate(createBookingSchema), createBooking);
+// Creating a booking only captures intent (no money yet), so a verified email is
+// NOT required here — the client can configure + save a booking right after
+// signing up. Verification is enforced later, at the payment step (see payments).
+router.post("/", validate(createBookingSchema), createBooking);
 router.get("/me", getMyBookings);   // must be declared BEFORE "/:id"
 router.get("/:id", getBooking);
 

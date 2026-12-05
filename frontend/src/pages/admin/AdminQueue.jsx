@@ -89,6 +89,19 @@ export default function AdminQueue() {
     }
   };
 
+  const collectBalance = async (bookingId) => {
+    setWorking(true);
+    setError("");
+    try {
+      await api.collectBalance(bookingId);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setWorking(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div>
@@ -195,7 +208,25 @@ export default function AdminQueue() {
                       Mark {s}
                     </button>
                   ))}
+                  {b.status === "completed" && b.paymentStatus === "advance_paid" && b.balanceAmount > 0 && (
+                    <button
+                      disabled={working}
+                      onClick={() => collectBalance(b._id)}
+                      className="px-4 py-2 rounded-full border border-secondary/60 text-label-md font-label-md text-secondary hover:bg-secondary/10 transition cursor-pointer"
+                    >
+                      Collect balance {RUPEE(b.balanceAmount)} (cash)
+                    </button>
+                  )}
                 </div>
+
+                {/* Payment status */}
+                {b.paymentStatus && b.paymentStatus !== "unpaid" && (
+                  <div className="mt-2 text-body-sm text-on-surface-variant">
+                    {b.paymentStatus === "fully_paid"
+                      ? "✓ Fully paid"
+                      : `Advance ${RUPEE(b.advanceAmount)} paid · balance ${RUPEE(b.balanceAmount)} due`}
+                  </div>
+                )}
 
                 {/* Assign panel */}
                 {assigningId === b._id && (

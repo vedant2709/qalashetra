@@ -1,11 +1,11 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import {
-    register, login, logout, refresh, verifyEmail, resendVerification,
+    register, login, logout, refresh, verifyEmail, verifyEmailCode, resendVerification,
 } from "./auth.controller.js";
 import protect from "../../middleware/protect.js";
 import { validate } from "../../middleware/validate.js";
-import { registerSchema, loginSchema, verifyEmailSchema } from "./auth.validation.js";
+import { registerSchema, loginSchema, verifyEmailSchema, verifyEmailCodeSchema } from "./auth.validation.js";
 
 const router = express.Router();
 
@@ -36,8 +36,11 @@ router.post("/logout", logout);
 // the frontend calls this on normal 401s during a session).
 router.post("/refresh", refresh);
 
-// Email verification: public link-landing (token in body) + logged-in resend.
+// Email verification: public link-landing (token in body), in-page 6-digit code
+// (logged-in), and logged-in resend. The code route is rate-limited to blunt
+// online guessing on top of the per-user attempt lock.
 router.post("/verify-email", validate(verifyEmailSchema), verifyEmail);
+router.post("/verify-email-code", protect, authLimiter, validate(verifyEmailCodeSchema), verifyEmailCode);
 router.post("/resend-verification", protect, resendLimiter, resendVerification);
 
 // Example protected route — proves the cookie + protect middleware work

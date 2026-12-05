@@ -1,12 +1,12 @@
 import { api } from "../api";
 
-// Runs the full Razorpay checkout for a booking:
-//   create order → open Razorpay → verify signature on the server.
+// Runs the full Razorpay checkout for a booking stage:
+//   create order (advance | balance) → open Razorpay → verify signature server-side.
 // Resolves on a verified payment; rejects if cancelled or verification fails.
-export function payForBooking(bookingId, user) {
+export function payForBooking(bookingId, user, phase = "advance") {
   return new Promise((resolve, reject) => {
     api
-      .createOrder(bookingId)
+      .createOrder(bookingId, phase)
       .then((order) => {
         if (!window.Razorpay) {
           return reject(new Error("Payment library failed to load — check your connection."));
@@ -16,13 +16,13 @@ export function payForBooking(bookingId, user) {
           amount: order.amount,
           currency: order.currency,
           name: "Qalashetra",
-          description: "Event artist booking",
+          description: phase === "balance" ? "Event balance payment" : "Event booking advance",
           order_id: order.orderId,
           prefill: { name: user?.name || "", email: user?.email || "" },
           theme: { color: "#805533" },
           handler: (resp) => {
             // resp has razorpay_order_id / _payment_id / _signature
-            api.verifyPayment({ bookingId, ...resp }).then(resolve).catch(reject);
+            api.verifyPayment({ bookingId, phase, ...resp }).then(resolve).catch(reject);
           },
           modal: { ondismiss: () => reject(new Error("Payment cancelled")) },
         });

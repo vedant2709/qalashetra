@@ -1,6 +1,6 @@
 import User from "../../models/User.js";
 import generateToken from "../../utils/generateToken.js";
-import { generateSecureToken, hashToken } from "../../utils/secureToken.js";
+import { generateSecureToken, generateOtpCode, hashToken } from "../../utils/secureToken.js";
 import { REFRESH_TOKEN_TTL_MS } from "../../utils/cookieOptions.js";
 import { sendMail, isMailConfigured } from "../../config/mailer.js";
 import { verificationEmail } from "../../utils/emailTemplates.js";
@@ -13,6 +13,7 @@ const httpError = (message, statusCode) => {
 
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 const MAX_REFRESH_TOKENS = 10;                   // cap active sessions per user
+const MAX_VERIFY_ATTEMPTS = 5;                   // wrong-code guesses before lock-out
 
 // The ONLY shape we ever return to the client — never the password hash or
 // any token material stored on the user.
@@ -25,18 +26,22 @@ const safeUser = (user) => ({
     emailVerified: user.emailVerified,
 });
 
-// Stamp a fresh email-verification token onto the user doc (does NOT save) and
-// return the RAW token so the caller can build the email link.
+// Stamp fresh email-verification secrets onto the user doc (does NOT save): a
+// long token for the click-link AND a 6-digit code for in-page entry. Resets the
+// wrong-guess counter. Returns both raw values for the email.
 const setEmailVerifyToken = (user) => {
-    const raw = generateSecureToken();
-    user.emailVerifyTokenHash = hashToken(raw);
+    const rawToken = generateSecureToken();
+    const rawCode = generateOtpCode();
+    user.emailVerifyTokenHash = hashToken(rawToken);
+    user.emailVerifyCodeHash = hashToken(rawCode);
     user.emailVerifyExpires = new Date(Date.now() + EMAIL_VERIFY_TTL_MS);
-    return raw;
+    user.emailVerifyAttempts = 0;
+    return { rawToken, rawCode };
 };
 
-const sendVerificationEmail = async (user, rawToken) => {
+const sendVerificationEmail = async (user, rawToken, rawCode) => {
     const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
-    const mail = verificationEmail({ name: user.name, verifyUrl });
+    const mail = verificationEmail({ name: user.name, verifyUrl, code: rawCode });
     await sendMail({ to: user.email, ...mail });
 };
 
@@ -77,14 +82,14 @@ export const registerUser = async ({ name, email, password, phone, role }) => {
     });
 
     // 4. Email verification token + tokens for an immediate logged-in session.
-    const rawVerify = setEmailVerifyToken(user);
+    const { rawToken, rawCode } = setEmailVerifyToken(user);
     const tokens = issueTokens(user);
     await user.save();
 
     // 5. Send the verification email. Best-effort: a mail outage must NOT fail
     //    signup — the user is created and can request a resend.
     try {
-        await sendVerificationEmail(user, rawVerify);
+        await sendVerificationEmail(user, rawToken, rawCode);
     } catch (err) {
         console.error("✉️  Verification email failed to send:", err.message);
     }
@@ -162,6 +167,36 @@ export const verifyEmail = async (rawToken) => {
     return { user: safeUser(user) };
 };
 
+// In-page verification: the logged-in user types the 6-digit code from their
+// email. Brute-force is stopped by a per-user attempt lock (not code entropy).
+export const verifyEmailCode = async (userId, code) => {
+    const user = await User.findById(userId)
+        .select("+emailVerifyCodeHash +emailVerifyExpires +emailVerifyAttempts");
+    if (!user) throw httpError("User not found", 404);
+    if (user.emailVerified) return { user: safeUser(user) }; // already done — idempotent
+
+    if (!user.emailVerifyCodeHash || !user.emailVerifyExpires || user.emailVerifyExpires.getTime() <= Date.now()) {
+        throw httpError("Your code has expired — request a new one", 400);
+    }
+    if ((user.emailVerifyAttempts || 0) >= MAX_VERIFY_ATTEMPTS) {
+        throw httpError("Too many incorrect attempts — request a new code", 429);
+    }
+
+    if (hashToken(String(code)) !== user.emailVerifyCodeHash) {
+        user.emailVerifyAttempts = (user.emailVerifyAttempts || 0) + 1;
+        await user.save();
+        throw httpError("Incorrect code — please try again", 400);
+    }
+
+    user.emailVerified = true;
+    user.emailVerifyTokenHash = undefined;
+    user.emailVerifyCodeHash = undefined;
+    user.emailVerifyExpires = undefined;
+    user.emailVerifyAttempts = 0;
+    await user.save();
+    return { user: safeUser(user) };
+};
+
 // Re-send a verification email to the logged-in user.
 export const resendVerification = async (userId) => {
     const user = await User.findById(userId);
@@ -169,8 +204,8 @@ export const resendVerification = async (userId) => {
     if (user.emailVerified) throw httpError("Email is already verified", 409);
     if (!isMailConfigured()) throw httpError("Email service is not configured", 503);
 
-    const rawVerify = setEmailVerifyToken(user);
+    const { rawToken, rawCode } = setEmailVerifyToken(user);
     await user.save();
-    await sendVerificationEmail(user, rawVerify);
+    await sendVerificationEmail(user, rawToken, rawCode);
     return { message: "Verification email sent" };
 };

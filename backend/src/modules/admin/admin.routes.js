@@ -18,6 +18,7 @@ router.get("/earnings", admin.getEarnings);     // platform commission earnings
 
 router.patch("/bookings/:id/assign", validate(assignSchema), admin.assignArtists);
 router.patch("/bookings/:id/status", validate(statusSchema), admin.updateStatus);
+router.patch("/bookings/:id/collect-balance", admin.markBalanceCollected);
 router.patch("/artists/:id/approval", validate(approvalSchema), admin.setApproval);
 
 // Promo codes

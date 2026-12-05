@@ -82,11 +82,12 @@ export default function ArtistDashboard() {
         </p>
       </div>
 
-      {/* Earnings */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Stat label="Lifetime earnings" value={RUPEE(earnings.lifetime)} accent />
-        <Stat label="Paid out (completed)" value={RUPEE(earnings.earned)} />
-        <Stat label="Upcoming (assigned)" value={RUPEE(earnings.upcoming)} />
+      {/* Earnings — "Paid out" only counts gigs the client has fully paid for */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Stat label="Paid out" value={RUPEE(earnings.earned)} accent />
+        <Stat label="Processing" value={RUPEE(earnings.processing)} />
+        <Stat label="Upcoming" value={RUPEE(earnings.upcoming)} />
+        <Stat label="Lifetime" value={RUPEE(earnings.lifetime)} />
       </div>
 
       <div className="flex items-start gap-2 rounded-xl bg-secondary/5 border border-secondary/20 px-4 py-3 text-body-sm text-on-surface">
@@ -147,6 +148,20 @@ export default function ArtistDashboard() {
                     <span>Your payout</span>
                     <span className="tabular-nums">{RUPEE(g.payout)}</span>
                   </div>
+
+                  {/* Payout is released only after the client fully pays the platform */}
+                  {g.payoutState === "processing" && (
+                    <div className="mt-2 flex items-start gap-1.5 text-body-sm text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[16px] text-secondary">schedule</span>
+                      <span>Payout processing — your earnings will be transferred once the booking is fully settled.</span>
+                    </div>
+                  )}
+                  {g.payoutState === "paid" && (
+                    <div className="mt-2 flex items-center gap-1.5 text-body-sm text-tertiary font-medium">
+                      <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                      Paid out
+                    </div>
+                  )}
                 </div>
 
                 {/* Time-gated check-in / check-out */}

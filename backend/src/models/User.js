@@ -46,10 +46,14 @@ const userSchema = new mongoose.Schema(
         // Unverified users can log in, but are blocked from booking/paying until
         // they click the link we email at signup.
         emailVerified: { type: Boolean, default: false },
-        // SHA-256 of the emailed token + its expiry. select:false so it never
+        // SHA-256 of the emailed link token + its expiry. select:false so it never
         // ships in normal queries. Cleared once the email is verified.
         emailVerifyTokenHash: { type: String, select: false },
         emailVerifyExpires: { type: Date, select: false },
+        // SHA-256 of the emailed 6-digit code (in-page verification), plus a
+        // wrong-guess counter we lock on to stop brute-forcing the code.
+        emailVerifyCodeHash: { type: String, select: false },
+        emailVerifyAttempts: { type: Number, default: 0, select: false },
 
         // --- Refresh tokens (rotation + multi-device) ---
         // One entry per active session. We store only the SHA-256 hash of each

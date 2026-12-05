@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth/AuthContext";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const DRAFT_KEY = "qala_booking_draft"; // carries the config through login
 
 export default function Book() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,35 +90,76 @@ export default function Book() {
     }, 0);
   }, [catalog, selected]);
 
-  const submit = async () => {
+  const currentDraft = () => ({
+    occasion, guestCount, eventDate, startTime, endTime, address, city, contactPreference, selected,
+  });
+
+  const payloadFrom = (d) => ({
+    occasion: d.occasion,
+    guestCount: Number(d.guestCount),
+    eventDate: d.eventDate,
+    startTime: d.startTime,
+    endTime: d.endTime,
+    location: { address: d.address, city: d.city },
+    contactPreference: d.contactPreference,
+    items: Object.entries(d.selected || {}).map(([service, sel]) => ({
+      service, packageId: sel.packageId, quantity: sel.quantity,
+    })),
+  });
+
+  // Create the booking from explicit values, so it works for both a live submit
+  // and a post-login resume (which can't rely on freshly-set state).
+  const createAndGo = async (d) => {
     setError("");
     setBusy(true);
     try {
-      const items = Object.entries(selected).map(([service, sel]) => ({
-        service,
-        packageId: sel.packageId,
-        quantity: sel.quantity,
-      }));
-      const { booking } = await api.createBooking({
-        occasion,
-        guestCount: Number(guestCount),
-        eventDate,
-        startTime,
-        endTime,
-        location: { address, city },
-        contactPreference,
-        items,
-      });
-
-      // "Pay now" → go to the review/checkout step (order summary + promo code
-      // + Pay button → Razorpay). Leads (whatsapp/callback) go to My Bookings.
-      navigate(contactPreference === "pay" ? `/checkout/${booking._id}` : "/bookings");
+      const { booking } = await api.createBooking(payloadFrom(d));
+      // Pay now → checkout; leads (whatsapp/callback) → My Bookings.
+      navigate(d.contactPreference === "pay" ? `/checkout/${booking._id}` : "/bookings");
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   };
+
+  const submit = () => {
+    const d = currentDraft();
+    // Deferred auth: anyone can configure a booking; we only ask them to sign in
+    // when they commit. Stash the draft so nothing is lost across the login hop.
+    if (!user) {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, autoSubmit: true }));
+      navigate("/login?next=/book");
+      return;
+    }
+    createAndGo(d);
+  };
+
+  // After login/signup, restore the saved draft and — if they'd already hit
+  // Confirm — finish creating the booking automatically (seamless resume).
+  useEffect(() => {
+    if (!catalog || !user) return;
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    localStorage.removeItem(DRAFT_KEY);
+    let d;
+    try {
+      d = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    setOccasion(d.occasion || "");
+    setGuestCount(d.guestCount ?? 100);
+    setEventDate(d.eventDate || "");
+    setStartTime(d.startTime || "");
+    setEndTime(d.endTime || "");
+    setAddress(d.address || "");
+    setCity(d.city || "");
+    setContactPreference(d.contactPreference || "pay");
+    setSelected(d.selected || {});
+    if (d.autoSubmit) createAndGo(d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, user]);
 
   if (error && !catalog) return <div className="text-on-error-container">{error}</div>;
   if (!catalog) return <div className="text-on-surface-variant">Loading catalog…</div>;

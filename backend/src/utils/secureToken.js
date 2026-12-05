@@ -15,3 +15,8 @@ import crypto from "crypto";
 export const generateSecureToken = () => crypto.randomBytes(32).toString("hex");
 
 export const hashToken = (raw) => crypto.createHash("sha256").update(raw).digest("hex");
+
+// A 6-digit numeric code (OTP-style) for in-page email verification. Uses a CSPRNG
+// and zero-pads so "000123" stays six digits. Brute-force is stopped by the
+// attempt-lock in the verify flow, not by the code's entropy.
+export const generateOtpCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
 const destFor = (role) =>
@@ -8,6 +8,8 @@ const destFor = (role) =>
 export default function Login() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get("next"); // e.g. "/book" when resuming a booking
   const [mode, setMode] = useState("login");
   const [role, setRole] = useState("client");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -25,7 +27,8 @@ export default function Login() {
         mode === "login"
           ? await login({ email: form.email, password: form.password })
           : await register({ ...form, role });
-      navigate(destFor(u.role));
+      // Honour ?next= for clients resuming a booking; artists/admins go to their home.
+      navigate(next && u.role === "client" ? next : destFor(u.role));
     } catch (err) {
       setError(err.message);
     } finally {

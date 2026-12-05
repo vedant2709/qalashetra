@@ -89,11 +89,35 @@ const bookingSchema = new mongoose.Schema(
             default: "pay",
         },
 
-        // Razorpay payment details (orderId set at checkout, rest on success)
+        // Two-stage payment: a 40% advance confirms the booking, the 60% balance
+        // is collected after the event completes.
+        //   unpaid       → nothing paid yet (just a request)
+        //   advance_paid → advance received, booking confirmed, balance due
+        //   fully_paid   → balance also collected
+        paymentStatus: {
+            type: String,
+            enum: ["unpaid", "advance_paid", "fully_paid"],
+            default: "unpaid",
+        },
+        advanceAmount: { type: Number, default: 0, min: 0 }, // locked when the advance order is created
+        balanceAmount: { type: Number, default: 0, min: 0 }, // totalPrice − advanceAmount
+
+        // Razorpay details per stage. Legacy flat fields kept for old bookings.
         payment: {
-            orderId: { type: String },
+            orderId: { type: String },   // legacy (pre-split bookings)
             paymentId: { type: String },
             paidAt: { type: Date },
+            advance: {
+                orderId: { type: String },
+                paymentId: { type: String },
+                paidAt: { type: Date },
+            },
+            balance: {
+                orderId: { type: String },
+                paymentId: { type: String },
+                paidAt: { type: Date },
+                method: { type: String }, // "online" | "cash"
+            },
         },
 
         // Filled by admin on the Assign screen (artists are Users with role "artist")
@@ -106,6 +130,10 @@ const bookingSchema = new mongoose.Schema(
         startedAt: { type: Date },
         endedAt: { type: Date },
         overtimeMinutes: { type: Number, default: 0, min: 0 },
+
+        // Set once the pre-event reminder email has been sent (keeps it idempotent
+        // so the daily reminder job never double-emails a client).
+        reminderSentAt: { type: Date },
 
         // Free-text for custom requests / the "Custom Quote" escape hatch
         notes: { type: String, trim: true, maxlength: 1000 },

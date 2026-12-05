@@ -2,7 +2,7 @@ import * as paymentService from "./payment.service.js";
 
 export const createOrder = async (req, res, next) => {
     try {
-        const order = await paymentService.createOrder(req.body.bookingId, req.user);
+        const order = await paymentService.createOrder(req.body.bookingId, req.user, req.body.phase);
         res.status(201).json(order);
     } catch (error) {
         next(error);

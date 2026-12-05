@@ -36,6 +36,13 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
 
+      {/* Public: explore the catalog + configure a booking without an account.
+          Auth is only required when the user commits (Confirm → create booking). */}
+      <Route element={<Layout />}>
+        <Route path="/book" element={<Book />} />
+      </Route>
+
+      {/* Protected: anything tied to a specific account. */}
       <Route
         element={
           <ProtectedRoute>
@@ -43,7 +50,6 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route path="/book" element={<Book />} />
         <Route path="/checkout/:id" element={<Checkout />} />
         <Route path="/bookings" element={<MyBookings />} />
       </Route>
