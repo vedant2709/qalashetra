@@ -14,3 +14,7 @@ export const FIRST_BOOKING_DISCOUNT_PERCENT = 10;
 // time is counted as billable overtime. Clients enter wall-clock times in IST.
 export const CHECKIN_GRACE_MINUTES = 15;
 export const IST_OFFSET_MINUTES = 330; // India is UTC+5:30, no DST
+
+// Two-stage payment: clients pay this share up front to confirm the booking; the
+// rest is collected after the event completes. The advance is non-refundable.
+export const ADVANCE_PERCENT = 40;

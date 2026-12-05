@@ -113,6 +113,7 @@ export const api = {
   logout: () => request("/api/auth/logout", { method: "POST" }),
   me: () => request("/api/auth/me"),
   verifyEmail: (token) => request("/api/auth/verify-email", { method: "POST", body: { token } }),
+  verifyEmailCode: (code) => request("/api/auth/verify-email-code", { method: "POST", body: { code } }),
   resendVerification: () => request("/api/auth/resend-verification", { method: "POST" }),
   // catalog + bookings
   catalog: () => request("/api/catalog"),
@@ -123,7 +124,8 @@ export const api = {
   applyPromo: (id, code) => request(`/api/bookings/${id}/apply-promo`, { method: "POST", body: { code } }),
   removePromo: (id) => request(`/api/bookings/${id}/remove-promo`, { method: "POST" }),
   // payments
-  createOrder: (bookingId) => request("/api/payments/order", { method: "POST", body: { bookingId } }),
+  createOrder: (bookingId, phase = "advance") =>
+    request("/api/payments/order", { method: "POST", body: { bookingId, phase } }),
   verifyPayment: (data) => request("/api/payments/verify", { method: "POST", body: data }),
   // admin
   adminBookings: (status) =>
@@ -138,6 +140,8 @@ export const api = {
     request(`/api/admin/bookings/${id}/assign`, { method: "PATCH", body: { artistIds } }),
   updateStatus: (id, status) =>
     request(`/api/admin/bookings/${id}/status`, { method: "PATCH", body: { status } }),
+  collectBalance: (id) =>
+    request(`/api/admin/bookings/${id}/collect-balance`, { method: "PATCH" }),
   // admin: promo codes
   adminPromos: () => request("/api/admin/promos"),
   createPromo: (body) => request("/api/admin/promos", { method: "POST", body }),

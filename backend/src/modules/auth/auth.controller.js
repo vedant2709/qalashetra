@@ -66,6 +66,15 @@ export const verifyEmail = async (req, res, next) => {
     }
 };
 
+export const verifyEmailCode = async (req, res, next) => {
+    try {
+        const { user } = await authService.verifyEmailCode(req.user._id, req.body.code);
+        res.status(200).json({ user });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const resendVerification = async (req, res, next) => {
     try {
         const result = await authService.resendVerification(req.user._id);

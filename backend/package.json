@@ -8,6 +8,7 @@
     "test:api": "node test-api.mjs",
     "test:email": "node scripts/sendTestEmail.mjs",
     "seed:admin": "node src/seed/createAdmin.js",
+    "reminders": "node scripts/sendReminders.mjs",
     "dev": "nodemon server.js",
     "start": "node server.js"
   },

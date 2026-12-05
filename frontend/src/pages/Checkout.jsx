@@ -47,6 +47,12 @@ export default function Checkout() {
   const hasDiscount = welcomeDiscount > 0 || promoDiscount > 0;
   const subtotal = booking.subtotal ?? booking.totalPrice;
 
+  // 40% advance now, 60% after the event. Indicative here; the server computes
+  // and locks the exact amounts when the advance order is created.
+  const ADVANCE_PCT = 40;
+  const advanceDue = Math.round((booking.totalPrice * ADVANCE_PCT) / 100);
+  const balanceDue = booking.totalPrice - advanceDue;
+
   return (
     <div className="max-w-xl mx-auto space-y-5">
       <div>
@@ -109,14 +115,38 @@ export default function Checkout() {
             </span>
             <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(booking.totalPrice)}</span>
           </div>
+
+          {unpaid && booking.contactPreference === "pay" && (
+            <div className="mt-2 border-t border-outline-variant/30 pt-2 space-y-1">
+              <div className="flex items-center justify-between text-body-sm text-primary font-medium">
+                <span>Pay now · {ADVANCE_PCT}% advance</span>
+                <span>{RUPEE(advanceDue)}</span>
+              </div>
+              <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
+                <span>Balance after your event</span>
+                <span>{RUPEE(balanceDue)}</span>
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Clear advance-vs-balance message at the pay step */}
+        {unpaid && booking.contactPreference === "pay" && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-secondary/5 border border-secondary/20 px-4 py-3 text-body-sm text-on-surface">
+            <span className="material-symbols-outlined text-[18px] text-secondary">info</span>
+            <span>
+              Pay just <b>{RUPEE(advanceDue)}</b> now ({ADVANCE_PCT}% advance) to confirm your booking.
+              The remaining <b>{RUPEE(balanceDue)}</b> is payable after your event is completed.
+            </span>
+          </div>
+        )}
 
         {error && <div className="mt-3 text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>}
 
         {/* Action */}
         {unpaid && booking.contactPreference === "pay" ? (
           <button onClick={handlePay} disabled={paying} className="btn-primary w-full mt-4 py-3">
-            {paying ? "Opening payment…" : `Pay ${RUPEE(booking.totalPrice)} now`}
+            {paying ? "Opening payment…" : `Pay ${RUPEE(advanceDue)} advance now`}
           </button>
         ) : (
           <div className="mt-4 text-center">

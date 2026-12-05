@@ -75,6 +75,15 @@ export const updateStatus = async (req, res, next) => {
     }
 };
 
+export const markBalanceCollected = async (req, res, next) => {
+    try {
+        const booking = await adminService.markBalanceCollected(req.params.id);
+        res.json({ booking });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // --- Promo codes ---
 export const listPromos = async (req, res, next) => {
     try {

@@ -24,3 +24,10 @@ export const loginSchema = z.object({
 export const verifyEmailSchema = z.object({
     token: z.string().min(1, "Verification token is required"),
 });
+
+export const verifyEmailCodeSchema = z.object({
+    code: z.preprocess(
+        (v) => (typeof v === "string" ? v.trim() : v),
+        z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your email")
+    ),
+});

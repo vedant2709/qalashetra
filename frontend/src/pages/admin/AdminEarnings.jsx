@@ -16,7 +16,7 @@ export default function AdminEarnings() {
   if (error) return <div className="text-on-error-container">{error}</div>;
   if (!data) return <div className="text-on-surface-variant">Loading…</div>;
 
-  const { commissionRate, completed, upcoming } = data;
+  const { commissionRate, completed, upcoming, outstandingBalance } = data;
   const cutPct = Math.round(commissionRate * 100);
 
   return (
@@ -42,6 +42,16 @@ export default function AdminEarnings() {
           <b>{RUPEE(completed.platformCut)}</b> and artists took home {RUPEE(completed.artistPayouts)}.
         </span>
       </div>
+
+      {outstandingBalance > 0 && (
+        <div className="flex items-start gap-2 rounded-xl bg-error-container/40 border border-error/20 px-4 py-3 text-body-sm text-on-surface">
+          <span className="material-symbols-outlined text-[18px] text-error">account_balance_wallet</span>
+          <span>
+            <b>{RUPEE(outstandingBalance)}</b> in balance payments is still outstanding (advance paid, 60% balance
+            not yet collected).
+          </span>
+        </div>
+      )}
 
       {/* In the pipeline — collected but event not finished yet */}
       <div>

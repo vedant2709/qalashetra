@@ -31,21 +31,32 @@ const button = (href, label) => `
   <a href="${href}" style="display:inline-block;background:#f6c453;color:#1b140f;text-decoration:none;
      font-weight:600;padding:12px 22px;border-radius:999px;font-size:15px">${label}</a>`;
 
-export const verificationEmail = ({ name, verifyUrl }) => ({
-    subject: `Verify your ${BRAND} email`,
+export const verificationEmail = ({ name, verifyUrl, code }) => ({
+    subject: `Your ${BRAND} verification code: ${code}`,
     html: shell(
         `Welcome, ${name || "there"} 👋`,
-        `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 20px">
-            Confirm your email address to secure your account and unlock booking.
-            This link expires in 24 hours.
+        `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 16px">
+            Enter this code on the Qalashetra screen to verify your email:
+         </p>
+         <div style="font-size:32px;font-weight:700;letter-spacing:8px;color:#1b140f;
+              background:#f6f5f4;border:1px solid #eceae8;border-radius:12px;
+              text-align:center;padding:16px 0;margin:0 0 8px">${code}</div>
+         <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:0 0 22px">
+            This code expires in 24 hours. If you didn't create an account, ignore this email.
+         </p>
+         <p style="color:#4a423d;font-size:14px;line-height:1.6;margin:0 0 12px">
+            Prefer a link? Tap below instead:
          </p>
          ${button(verifyUrl, "Verify my email")}
-         <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:22px 0 0">
-            If the button doesn't work, paste this link into your browser:<br>
+         <p style="color:#8a817c;font-size:12px;line-height:1.6;margin:18px 0 0">
+            Or paste this into your browser:<br>
             <a href="${verifyUrl}" style="color:#b4802a;word-break:break-all">${verifyUrl}</a>
          </p>`,
     ),
-    text: `Welcome to ${BRAND}, ${name || "there"}!\n\nVerify your email (link expires in 24h):\n${verifyUrl}\n`,
+    text:
+        `Welcome to ${BRAND}, ${name || "there"}!\n\n` +
+        `Your verification code is: ${code}\n(enter it on the Qalashetra screen; expires in 24h)\n\n` +
+        `Or verify via this link:\n${verifyUrl}\n`,
 });
 
 export const paymentConfirmationEmail = ({ name, booking }) => {
@@ -89,5 +100,135 @@ export const paymentConfirmationEmail = ({ name, booking }) => {
             `Payment received, ${name || "there"}!\n\n` +
             `Your ${BRAND} booking is confirmed. Total paid: ${INR(booking.totalPrice)}.\n` +
             `Event: ${eventWhen}\nBooking ref: ${booking._id}\n`,
+    };
+};
+
+// Shared "Day, time" string for a booking.
+export const eventWhenOf = (booking) => {
+    const date = booking.eventDate
+        ? new Date(booking.eventDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+        : "—";
+    const to12h = (t) => {
+        if (!t) return "";
+        const [h, m] = t.split(":").map(Number);
+        return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+    };
+    const time = booking.startTime && booking.endTime ? `${to12h(booking.startTime)} – ${to12h(booking.endTime)}` : "";
+    return time ? `${date}, ${time}` : date;
+};
+
+const row = (label, value, strong = false) => {
+    const weight = strong ? "font-weight:700;" : "";
+    const border = strong ? "border-top:1px solid #eceae8;padding-top:12px;" : "";
+    return `<tr>
+        <td style="padding:6px 0;${border}${weight}color:#4a423d;font-size:14px">${label}</td>
+        <td style="padding:6px 0;${border}${weight}color:#1b140f;font-size:14px;text-align:right">${value}</td>
+    </tr>`;
+};
+
+// Advance (40%) received — booking confirmed, balance due after the event.
+export const advancePaymentEmail = ({ name, booking }) => ({
+    subject: `Advance received — your ${BRAND} booking is confirmed 🎉`,
+    html: shell(
+        `Advance received, ${name || "there"}!`,
+        `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 18px">
+            Your booking is confirmed — we're assigning a vetted artist. The remaining
+            balance is payable after your event.
+         </p>
+         <table style="width:100%;border-collapse:collapse;margin:0 0 8px">
+            ${row("Booking total", INR(booking.totalPrice))}
+            ${row("Advance paid", INR(booking.advanceAmount), true)}
+            ${row("Balance due after event", INR(booking.balanceAmount))}
+         </table>
+         <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:18px 0 0">
+            Event: <strong style="color:#4a423d">${eventWhenOf(booking)}</strong><br>
+            Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
+         </p>`,
+    ),
+    text:
+        `Advance received, ${name || "there"}!\n\n` +
+        `Your ${BRAND} booking is confirmed.\n` +
+        `Total: ${INR(booking.totalPrice)} · Advance paid: ${INR(booking.advanceAmount)} · ` +
+        `Balance due after event: ${INR(booking.balanceAmount)}.\n` +
+        `Event: ${eventWhenOf(booking)}\nBooking ref: ${booking._id}\n`,
+});
+
+// Balance (60%) collected — payment complete.
+export const balancePaidEmail = ({ name, booking }) => ({
+    subject: `Payment complete — thank you from ${BRAND} 🙏`,
+    html: shell(
+        `All settled, ${name || "there"}!`,
+        `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 18px">
+            We've received your balance payment — your booking is fully paid. We hope
+            your event was wonderful!
+         </p>
+         <table style="width:100%;border-collapse:collapse;margin:0 0 8px">
+            ${row("Advance paid", INR(booking.advanceAmount))}
+            ${row("Balance paid", INR(booking.balanceAmount))}
+            ${row("Total paid", INR(booking.totalPrice), true)}
+         </table>
+         <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:18px 0 0">
+            Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
+         </p>`,
+    ),
+    text:
+        `All settled, ${name || "there"}!\n\n` +
+        `Your ${BRAND} booking is fully paid. Total: ${INR(booking.totalPrice)}.\n` +
+        `Booking ref: ${booking._id}\n`,
+});
+
+const locationOf = (booking) => booking.location?.city || booking.location?.address || "";
+
+// Sent when the admin assigns a (vetted) artist to a paid booking.
+export const artistAssignedEmail = ({ name, booking }) => ({
+    subject: `Your artist is confirmed — ${BRAND} 🎨`,
+    html: shell(
+        `You're all set, ${name || "there"}!`,
+        `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 18px">
+            Good news — we've confirmed a vetted artist for your ${booking.occasion || "event"}. They're
+            booked and ready, backed by our arrival guarantee.
+         </p>
+         <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:0">
+            Event: <strong style="color:#4a423d">${eventWhenOf(booking)}</strong><br>
+            ${locationOf(booking) ? `Location: <strong style="color:#4a423d">${locationOf(booking)}</strong><br>` : ""}
+            Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
+         </p>`,
+    ),
+    text:
+        `You're all set, ${name || "there"}!\n\n` +
+        `We've confirmed a vetted artist for your ${booking.occasion || "event"}.\n` +
+        `Event: ${eventWhenOf(booking)}\nBooking ref: ${booking._id}\n`,
+});
+
+// Sent ~1 day before the event (via scripts/sendReminders.mjs).
+export const eventReminderEmail = ({ name, booking }) => {
+    const balanceNote =
+        booking.paymentStatus === "advance_paid" && booking.balanceAmount > 0
+            ? `<p style="color:#4a423d;font-size:14px;line-height:1.6;margin:14px 0 0">
+                 A balance of <strong>${INR(booking.balanceAmount)}</strong> is payable after your event.
+               </p>`
+            : "";
+    return {
+        subject: `Reminder: your ${BRAND} event is coming up 🎉`,
+        html: shell(
+            `See you soon, ${name || "there"}!`,
+            `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 18px">
+                Just a quick reminder about your upcoming ${booking.occasion || "event"} with ${BRAND}.
+             </p>
+             <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:0">
+                Event: <strong style="color:#4a423d">${eventWhenOf(booking)}</strong><br>
+                ${locationOf(booking) ? `Location: <strong style="color:#4a423d">${locationOf(booking)}</strong><br>` : ""}
+                Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
+             </p>
+             ${balanceNote}`,
+        ),
+        text:
+            `See you soon, ${name || "there"}!\n\n` +
+            `Reminder — your ${booking.occasion || "event"} is on ${eventWhenOf(booking)}` +
+            `${locationOf(booking) ? ` at ${locationOf(booking)}` : ""}.\n` +
+            (booking.paymentStatus === "advance_paid" && booking.balanceAmount > 0
+                ? `Balance payable after the event: ${INR(booking.balanceAmount)}.\n`
+                : "") +
+            `Booking ref: ${booking._id}\n`,
     };
 };

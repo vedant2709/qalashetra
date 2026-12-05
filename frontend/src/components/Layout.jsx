@@ -25,17 +25,26 @@ export default function Layout() {
           </Link>
           <nav className="flex items-center gap-space-xs">
             <NavLink to="/book" className={link}>Book</NavLink>
-            <NavLink to="/bookings" className={link}>My Bookings</NavLink>
+            {user && <NavLink to="/bookings" className={link}>My Bookings</NavLink>}
             {user?.role === "admin" && (
               <NavLink to="/admin/queue" className={link}>Admin</NavLink>
             )}
-            <button
-              onClick={onLogout}
-              className="ml-2 flex items-center gap-1.5 text-label-md font-label-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">logout</span>
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+            {user ? (
+              <button
+                onClick={onLogout}
+                className="ml-2 flex items-center gap-1.5 text-label-md font-label-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">logout</span>
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                className="ml-2 rounded-full bg-primary px-4 py-2 text-label-md font-label-md text-on-primary"
+              >
+                Log in
+              </Link>
+            )}
           </nav>
         </div>
       </header>

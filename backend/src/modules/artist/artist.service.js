@@ -116,6 +116,14 @@ export const getDashboard = async (userId) => {
 
     const gigs = bookings.map((b) => {
         const share = artistShare(b);
+        // Payout is only "paid" once the platform has collected the FULL amount
+        // from the client (fully_paid). A completed-but-unpaid gig is "processing".
+        const payoutState =
+            b.status === "completed"
+                ? b.paymentStatus === "fully_paid"
+                    ? "paid"
+                    : "processing"
+                : "upcoming";
         return {
             _id: b._id,
             occasion: b.occasion,
@@ -126,6 +134,8 @@ export const getDashboard = async (userId) => {
             location: b.location,
             items: b.items,
             status: b.status,
+            paymentStatus: b.paymentStatus,
+            payoutState,
             startedAt: b.startedAt,
             endedAt: b.endedAt,
             overtimeMinutes: b.overtimeMinutes,
@@ -137,17 +147,19 @@ export const getDashboard = async (userId) => {
         };
     });
 
-    const sum = (list) => list.reduce((s, g) => s + g.payout, 0);
-    const upcoming = sum(gigs.filter((g) => g.status === "assigned"));
-    const earned = sum(gigs.filter((g) => g.status === "completed"));
+    const sumBy = (pred) => gigs.filter(pred).reduce((s, g) => s + g.payout, 0);
+    const upcoming = sumBy((g) => g.payoutState === "upcoming"); // assigned / in-progress
+    const processing = sumBy((g) => g.payoutState === "processing"); // done, client not fully paid
+    const earned = sumBy((g) => g.payoutState === "paid"); // done AND fully paid → yours
 
     return {
         gigs,
         earnings: {
             commissionRate: PLATFORM_COMMISSION_RATE,
-            upcoming, // assigned, not yet completed
-            earned, // completed
-            lifetime: upcoming + earned,
+            upcoming,
+            processing,
+            earned,
+            lifetime: upcoming + processing + earned,
             gigCount: gigs.length,
         },
     };

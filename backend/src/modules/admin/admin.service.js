@@ -3,11 +3,25 @@ import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
 import ArtistProfile from "../../models/ArtistProfile.js";
 import { PLATFORM_COMMISSION_RATE } from "../../config/platform.js";
+import { sendMail } from "../../config/mailer.js";
+import { sendWhatsApp, isWhatsAppConfigured } from "../../config/whatsapp.js";
+import { artistAssignedEmail } from "../../utils/emailTemplates.js";
+import { artistAssignedWhatsApp } from "../../utils/whatsappMessages.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
     e.statusCode = statusCode;
     return e;
+};
+
+// [startOfDay, nextDay) in UTC for an event date — mirrors the availability model
+// (one gig per artist per calendar day).
+const dayRange = (date) => {
+    const d = new Date(date);
+    const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+    return { start, end };
 };
 
 // Which status changes are allowed from each current status.
@@ -99,15 +113,69 @@ export const assignArtists = async (bookingId, artistIds) => {
         _id: { $in: uniqueIds },
         role: "artist",
         artistApproval: "approved",
-    }).select("_id");
+    }).select("_id name");
     if (artists.length !== uniqueIds.length) {
         throw httpError("One or more artists are not found, not an artist, or not approved", 400);
     }
 
+    // Double-booking guard: an artist can only do one gig per calendar day. Reject
+    // if any chosen artist is already committed to ANOTHER booking that same day.
+    // (This is where availability is actually enforced — the client-side check is
+    // only advisory.)
+    const { start, end } = dayRange(booking.eventDate);
+    const conflicts = await Booking.find({
+        _id: { $ne: booking._id },
+        eventDate: { $gte: start, $lt: end },
+        status: { $in: ["assigned", "in_progress", "completed"] },
+        assignedArtists: { $in: uniqueIds },
+    }).select("assignedArtists");
+
+    const busyIds = new Set();
+    for (const c of conflicts) {
+        for (const a of c.assignedArtists) {
+            if (uniqueIds.includes(a.toString())) busyIds.add(a.toString());
+        }
+    }
+    if (busyIds.size) {
+        const names = artists.filter((a) => busyIds.has(a._id.toString())).map((a) => a.name);
+        throw httpError(
+            `Already booked for another event on this date: ${names.join(", ")}. Choose another artist or date.`,
+            409
+        );
+    }
+
+    const wasAlreadyAssigned = booking.status === "assigned";
     booking.assignedArtists = uniqueIds;
     booking.status = "assigned";
     booking.assignedAt = new Date();
     await booking.save();
+
+    // Let the client know their artist is confirmed (not on a re-assign, to avoid
+    // re-notifying). All notifications are best-effort — never fail the assignment.
+    if (!wasAlreadyAssigned) {
+        try {
+            await booking.populate("client", "name email phone");
+        } catch { /* ignore populate errors */ }
+        const client = booking.client;
+
+        if (client?.email) {
+            try {
+                const mail = artistAssignedEmail({ name: client.name, booking });
+                await sendMail({ to: client.email, ...mail });
+            } catch (err) {
+                console.error("✉️  Artist-assigned email failed:", err.message);
+            }
+        }
+        if (client?.phone && isWhatsAppConfigured()) {
+            try {
+                const wa = artistAssignedWhatsApp({ name: client.name, booking });
+                await sendWhatsApp({ to: client.phone, ...wa });
+            } catch (err) {
+                console.error("💬 Artist-assigned WhatsApp failed:", err.message);
+            }
+        }
+    }
+
     return booking;
 };
 
@@ -121,11 +189,12 @@ export const assignArtists = async (bookingId, artistIds) => {
 export const getEarnings = async () => {
     const bookings = await Booking.find({
         status: { $in: ["paid", "assigned", "in_progress", "completed"] },
-    }).select("totalPrice assignedArtists status");
+    }).select("totalPrice assignedArtists status paymentStatus balanceAmount");
 
     const bucket = () => ({ count: 0, revenue: 0, platformCut: 0, artistPayouts: 0 });
     const completed = bucket();
     const upcoming = bucket();
+    let outstandingBalance = 0; // earned/collected-partial but balance not yet in
 
     for (const b of bookings) {
         const n = b.assignedArtists?.length || 1;
@@ -138,9 +207,26 @@ export const getEarnings = async () => {
         target.revenue += b.totalPrice;
         target.platformCut += feePer * n;
         target.artistPayouts += payoutPer * n;
+
+        // 60% balance that's been confirmed but not yet collected.
+        if (b.paymentStatus === "advance_paid") outstandingBalance += b.balanceAmount || 0;
     }
 
-    return { commissionRate: PLATFORM_COMMISSION_RATE, completed, upcoming };
+    return { commissionRate: PLATFORM_COMMISSION_RATE, completed, upcoming, outstandingBalance };
+};
+
+// Admin records the balance as collected in cash/offline (the online fallback).
+export const markBalanceCollected = async (bookingId) => {
+    if (!mongoose.isValidObjectId(bookingId)) throw httpError("Booking not found", 404);
+    const booking = await Booking.findById(bookingId);
+    if (!booking) throw httpError("Booking not found", 404);
+    if (booking.status !== "completed" || booking.paymentStatus !== "advance_paid") {
+        throw httpError("Balance can only be collected on a completed, advance-paid booking", 409);
+    }
+    booking.paymentStatus = "fully_paid";
+    booking.payment.balance = { ...booking.payment?.balance, paidAt: new Date(), method: "cash" };
+    await booking.save();
+    return booking;
 };
 
 export const updateStatus = async (bookingId, status) => {

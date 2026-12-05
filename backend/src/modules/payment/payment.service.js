@@ -3,8 +3,9 @@ import mongoose from "mongoose";
 import razorpay from "../../config/razorpay.js";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
+import { ADVANCE_PERCENT } from "../../config/platform.js";
 import { sendMail } from "../../config/mailer.js";
-import { paymentConfirmationEmail } from "../../utils/emailTemplates.js";
+import { advancePaymentEmail, balancePaidEmail } from "../../utils/emailTemplates.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
@@ -12,20 +13,37 @@ const httpError = (message, statusCode) => {
     return e;
 };
 
-// Flip a booking requested → paid exactly once, and email the client on the
-// transition. Returns true only when THIS call did the flip, so callers (the
-// browser /verify AND the Razorpay webhook) never double-send the email.
-const markBookingPaid = async (booking, paymentId) => {
-    if (booking.status !== "requested") return false; // already paid/handled
+// Split a payable total into the up-front advance and the post-event balance.
+const splitTotal = (totalPrice) => {
+    const advanceAmount = Math.round((totalPrice * ADVANCE_PERCENT) / 100);
+    return { advanceAmount, balanceAmount: totalPrice - advanceAmount };
+};
 
-    booking.status = "paid";
-    booking.payment.paymentId = paymentId;
-    booking.payment.paidAt = new Date();
+// Best-effort transactional email — never fail the payment flow on it.
+const emailSafe = async (booking, build) => {
+    try {
+        await booking.populate("client", "name email");
+        const mail = build({ name: booking.client?.name, booking });
+        if (booking.client?.email) await sendMail({ to: booking.client.email, ...mail });
+    } catch (err) {
+        console.error("✉️  Payment email failed:", err.message);
+    }
+};
+
+/**
+ * Advance received → confirm the booking (requested → paid, paymentStatus
+ * advance_paid). Idempotent: runs the side effects at most once, so the browser
+ * /verify AND the webhook can both call it safely. Returns true only on the flip.
+ */
+const markAdvancePaid = async (booking, paymentId) => {
+    if (booking.paymentStatus === "advance_paid" || booking.paymentStatus === "fully_paid") return false;
+
+    booking.paymentStatus = "advance_paid";
+    if (booking.status === "requested") booking.status = "paid";
+    booking.payment.advance = { ...booking.payment?.advance, paymentId, paidAt: new Date() };
     await booking.save();
 
-    // If this paid booking carried the one-time welcome discount, consume it now
-    // so this client's email never qualifies again. Conditional update keeps it
-    // idempotent across the browser /verify + webhook double-confirmation.
+    // Consume the one-time welcome discount now that the booking is confirmed.
     if (booking.firstBookingDiscount > 0) {
         await User.updateOne(
             { _id: booking.client, firstBookingDiscountUsed: { $ne: true } },
@@ -33,14 +51,22 @@ const markBookingPaid = async (booking, paymentId) => {
         );
     }
 
-    // Confirmation email is best-effort — never fail the payment flow on it.
-    try {
-        await booking.populate("client", "name email");
-        const mail = paymentConfirmationEmail({ name: booking.client?.name, booking });
-        if (booking.client?.email) await sendMail({ to: booking.client.email, ...mail });
-    } catch (err) {
-        console.error("✉️  Payment confirmation email failed:", err.message);
-    }
+    await emailSafe(booking, advancePaymentEmail);
+    return true;
+};
+
+/**
+ * Balance collected (online or cash) → paymentStatus fully_paid. Fulfillment
+ * status is untouched (the event is already completed). Idempotent.
+ */
+const markBalancePaid = async (booking, paymentId, method = "online") => {
+    if (booking.paymentStatus === "fully_paid") return false;
+
+    booking.paymentStatus = "fully_paid";
+    booking.payment.balance = { ...booking.payment?.balance, paymentId, paidAt: new Date(), method };
+    await booking.save();
+
+    await emailSafe(booking, balancePaidEmail);
     return true;
 };
 
@@ -55,75 +81,91 @@ const loadOwnedBooking = async (bookingId, user) => {
     return booking;
 };
 
-export const createOrder = async (bookingId, user) => {
+/**
+ * Create a Razorpay order for the given stage:
+ *   advance → 40% up front, allowed only on an unpaid "requested" booking.
+ *   balance → the remaining 60%, allowed only after the event is completed.
+ * Amounts always come from the server, never the client.
+ */
+export const createOrder = async (bookingId, user, phase = "advance") => {
     const booking = await loadOwnedBooking(bookingId, user);
-
-    // Only an unpaid (requested) booking can start a payment
-    if (booking.status !== "requested") {
-        throw httpError(`Booking is already ${booking.status}`, 409);
-    }
     if (!razorpay) throw httpError("Payments are not configured", 503);
 
-    // Amount comes from the SERVER's booking total, never the client — in paise
+    let amount;
+    if (phase === "advance") {
+        if (booking.status !== "requested" || booking.paymentStatus !== "unpaid") {
+            throw httpError("Advance has already been paid for this booking", 409);
+        }
+        const { advanceAmount, balanceAmount } = splitTotal(booking.totalPrice);
+        booking.advanceAmount = advanceAmount;
+        booking.balanceAmount = balanceAmount;
+        amount = advanceAmount;
+    } else {
+        if (booking.status !== "completed" || booking.paymentStatus !== "advance_paid") {
+            throw httpError("Balance can only be paid once the event is completed", 409);
+        }
+        if (!(booking.balanceAmount > 0)) throw httpError("No balance is due on this booking", 409);
+        amount = booking.balanceAmount;
+    }
+
     const order = await razorpay.orders.create({
-        amount: Math.round(booking.totalPrice * 100),
+        amount: Math.round(amount * 100), // paise
         currency: "INR",
-        receipt: `booking_${booking._id}`,
-        notes: { bookingId: booking._id.toString() },
+        receipt: `booking_${booking._id}_${phase}`,
+        notes: { bookingId: booking._id.toString(), phase },
     });
 
-    booking.payment = { ...booking.payment?.toObject?.(), orderId: order.id };
+    if (phase === "advance") {
+        booking.payment.advance = { ...booking.payment?.advance, orderId: order.id };
+    } else {
+        booking.payment.balance = { ...booking.payment?.balance, orderId: order.id };
+    }
     await booking.save();
 
     return {
         orderId: order.id,
         amount: order.amount,
         currency: order.currency,
-        keyId: process.env.RAZORPAY_KEY_ID, // public key — safe to send to the browser
+        keyId: process.env.RAZORPAY_KEY_ID, // public key — safe for the browser
         bookingId: booking._id,
+        phase,
     };
 };
 
 export const verifyPayment = async (data, user) => {
-    const { bookingId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = data;
+    const { bookingId, razorpay_order_id, razorpay_payment_id, razorpay_signature, phase = "advance" } = data;
     const booking = await loadOwnedBooking(bookingId, user);
 
-    // The order must be the one we created for THIS booking
-    if (booking.payment?.orderId !== razorpay_order_id) {
+    const expectedOrderId =
+        phase === "advance" ? booking.payment?.advance?.orderId : booking.payment?.balance?.orderId;
+    if (expectedOrderId !== razorpay_order_id) {
         throw httpError("Order does not match this booking", 400);
     }
 
-    // Verify Razorpay's signature: HMAC_SHA256(order_id|payment_id, key_secret)
     const expected = crypto
         .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "")
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest("hex");
-
     if (expected !== razorpay_signature) {
         throw httpError("Payment verification failed", 400);
     }
 
-    // Idempotent: flip requested → paid (and email) at most once.
-    await markBookingPaid(booking, razorpay_payment_id);
+    if (phase === "advance") await markAdvancePaid(booking, razorpay_payment_id);
+    else await markBalancePaid(booking, razorpay_payment_id, "online");
     return booking;
 };
 
 /**
- * Razorpay webhook — the AUTHORITATIVE confirmation. The browser's /verify call
- * can be lost (user closes the tab, network drops) after money is actually
- * captured; Razorpay retries this webhook until we 2xx, so the booking still
- * flips to paid. Mounted on the raw body (see app.js) so we can verify the
- * signature over the exact bytes Razorpay signed.
- *
- * @param {Buffer} rawBody  the untouched request body
- * @param {string} signature  the X-Razorpay-Signature header
+ * Razorpay webhook — the AUTHORITATIVE confirmation (the browser /verify can be
+ * lost after money is captured). Mounted on the raw body so we can verify the
+ * signature over the exact bytes Razorpay signed. Routes to advance vs balance
+ * by matching the captured order against the booking's stage order ids.
  */
 export const handleWebhook = async (rawBody, signature) => {
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret) throw httpError("Webhook not configured", 503);
 
     const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-    // Constant-time compare to avoid leaking the signature via timing.
     const ok =
         expected.length === (signature || "").length &&
         crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature || ""));
@@ -131,16 +173,19 @@ export const handleWebhook = async (rawBody, signature) => {
 
     const event = JSON.parse(rawBody.toString("utf8"));
 
-    // We care about the money actually being captured.
     if (event.event === "payment.captured" || event.event === "order.paid") {
         const payment = event.payload?.payment?.entity;
         const orderId = payment?.order_id || event.payload?.order?.entity?.id;
         if (orderId) {
-            const booking = await Booking.findOne({ "payment.orderId": orderId });
-            if (booking) await markBookingPaid(booking, payment?.id);
+            const booking = await Booking.findOne({
+                $or: [{ "payment.advance.orderId": orderId }, { "payment.balance.orderId": orderId }],
+            });
+            if (booking) {
+                if (booking.payment?.advance?.orderId === orderId) await markAdvancePaid(booking, payment?.id);
+                else await markBalancePaid(booking, payment?.id, "online");
+            }
         }
     }
 
-    // Always ack other events so Razorpay stops retrying them.
     return { received: true };
 };
