@@ -55,6 +55,7 @@ export default function Book() {
     setSelected((prev) => ({ ...prev, [key]: { ...prev[key], packageId } }));
 
   // Auto-check availability whenever the event date changes — no button to press.
+  // Debounced so flicking through dates coalesces into a single request.
   useEffect(() => {
     if (!eventDate) {
       setAvailability(null);
@@ -62,13 +63,16 @@ export default function Book() {
     }
     let cancelled = false;
     setChecking(true);
-    api
-      .checkAvailability(eventDate)
-      .then((res) => !cancelled && setAvailability(res.services))
-      .catch(() => !cancelled && setAvailability(null))
-      .finally(() => !cancelled && setChecking(false));
+    const t = setTimeout(() => {
+      api
+        .checkAvailability(eventDate)
+        .then((res) => !cancelled && setAvailability(res.services))
+        .catch(() => !cancelled && setAvailability(null))
+        .finally(() => !cancelled && setChecking(false));
+    }, 350);
     return () => {
       cancelled = true;
+      clearTimeout(t);
     };
   }, [eventDate]);
 

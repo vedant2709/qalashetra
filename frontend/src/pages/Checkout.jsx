@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
-import { payForBooking } from "../lib/pay";
+import { payForBooking, loadRazorpay } from "../lib/pay";
 import { timeRange } from "../lib/time";
 import PromoSection from "../components/PromoSection";
 
@@ -24,6 +24,9 @@ export default function Checkout() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Warm the Razorpay SDK as soon as they reach checkout, so "Pay" is instant.
+  useEffect(() => { loadRazorpay().catch(() => {}); }, []);
 
   const handlePay = async () => {
     setPaying(true);

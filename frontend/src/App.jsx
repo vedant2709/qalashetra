@@ -1,24 +1,29 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
-import Layout from "./components/Layout";
+// Route guards are tiny and used in render logic — keep them eager.
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
-import AdminLayout from "./components/AdminLayout";
 import ArtistRoute from "./components/ArtistRoute";
-import ArtistLayout from "./components/ArtistLayout";
-import Landing from "./pages/Landing";
-import Login from "./pages/Login";
-import VerifyEmail from "./pages/VerifyEmail";
-import Book from "./pages/Book";
-import Checkout from "./pages/Checkout";
-import MyBookings from "./pages/MyBookings";
-import ArtistDashboard from "./pages/ArtistDashboard";
-import ArtistProfile from "./pages/ArtistProfile";
-import AdminQueue from "./pages/admin/AdminQueue";
-import AdminLeads from "./pages/admin/AdminLeads";
-import AdminArtists from "./pages/admin/AdminArtists";
-import AdminPromos from "./pages/admin/AdminPromos";
-import AdminEarnings from "./pages/admin/AdminEarnings";
+
+// Everything else is code-split, so a visitor only downloads the chunks for the
+// pages they actually open (clients never pull the admin/artist bundles).
+const Layout = lazy(() => import("./components/Layout"));
+const AdminLayout = lazy(() => import("./components/AdminLayout"));
+const ArtistLayout = lazy(() => import("./components/ArtistLayout"));
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/Login"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const Book = lazy(() => import("./pages/Book"));
+const Checkout = lazy(() => import("./pages/Checkout"));
+const MyBookings = lazy(() => import("./pages/MyBookings"));
+const ArtistDashboard = lazy(() => import("./pages/ArtistDashboard"));
+const ArtistProfile = lazy(() => import("./pages/ArtistProfile"));
+const AdminQueue = lazy(() => import("./pages/admin/AdminQueue"));
+const AdminLeads = lazy(() => import("./pages/admin/AdminLeads"));
+const AdminArtists = lazy(() => import("./pages/admin/AdminArtists"));
+const AdminPromos = lazy(() => import("./pages/admin/AdminPromos"));
+const AdminEarnings = lazy(() => import("./pages/admin/AdminEarnings"));
 
 export default function App() {
   const { loading, user } = useAuth();
@@ -31,6 +36,9 @@ export default function App() {
   }
 
   return (
+    <Suspense
+      fallback={<div className="min-h-screen grid place-items-center text-on-surface-variant">Loading…</div>}
+    >
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
@@ -83,5 +91,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
