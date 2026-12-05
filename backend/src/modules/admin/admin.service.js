@@ -166,10 +166,11 @@ export const assignArtists = async (bookingId, artistIds) => {
                 console.error("✉️  Artist-assigned email failed:", err.message);
             }
         }
-        if (client?.phone && isWhatsAppConfigured()) {
+        const toPhone = client?.phone || booking.phone;
+        if (toPhone && isWhatsAppConfigured()) {
             try {
-                const wa = artistAssignedWhatsApp({ name: client.name, booking });
-                await sendWhatsApp({ to: client.phone, ...wa });
+                const wa = artistAssignedWhatsApp({ name: client?.name, booking });
+                await sendWhatsApp({ to: toPhone, ...wa });
             } catch (err) {
                 console.error("💬 Artist-assigned WhatsApp failed:", err.message);
             }

@@ -22,6 +22,7 @@ import { eventWhenOf } from "./emailTemplates.js";
 
 const TPL_ASSIGNED = process.env.WHATSAPP_TPL_ASSIGNED || "artist_confirmed";
 const TPL_REMINDER = process.env.WHATSAPP_TPL_REMINDER || "event_reminder";
+const TPL_LEAD = process.env.WHATSAPP_TPL_LEAD || "new_lead";
 
 const locationOf = (booking) => booking.location?.city || booking.location?.address || "your venue";
 
@@ -35,4 +36,19 @@ export const artistAssignedWhatsApp = ({ name, booking }) => ({
 export const eventReminderWhatsApp = ({ name, booking }) => ({
     template: TPL_REMINDER,
     variables: [name || "there", booking.occasion || "event", eventWhenOf(booking), locationOf(booking)],
+});
+
+// Internal alert TO the Qalashetra team's number(s) about a new warm lead.
+// Suggested template body (category: UTILITY), name "new_lead":
+//   "New {{1}} lead: {{2}} ({{3}}) for {{4}} on {{5}}. Please follow up."
+// {{1}} preference · {{2}} client name · {{3}} phone · {{4}} occasion+guests · {{5}} date+time
+export const adminLeadWhatsApp = ({ booking, client }) => ({
+    template: TPL_LEAD,
+    variables: [
+        booking.contactPreference === "callback" ? "callback" : "WhatsApp",
+        client?.name || "A client",
+        booking.phone || client?.phone || "no number",
+        `${booking.occasion || "event"} · ${booking.guestCount} guests`,
+        eventWhenOf(booking),
+    ],
 });

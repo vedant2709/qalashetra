@@ -232,3 +232,39 @@ export const eventReminderEmail = ({ name, booking }) => {
             `Booking ref: ${booking._id}\n`,
     };
 };
+
+// Internal alert to the Qalashetra team about a new warm lead (callback / WhatsApp
+// request) so someone follows up and calls the client.
+export const adminLeadEmail = ({ booking, client }) => {
+    const phone = booking.phone || client?.phone || "—";
+    const action = booking.contactPreference === "callback" ? "requested a CALLBACK" : "wants to talk on WhatsApp";
+    const services = (booking.items || []).map((it) => it.packageLabel).join(", ");
+    return {
+        subject: `New ${booking.contactPreference} lead — ${client?.name || "Client"} · ${phone}`,
+        html: shell(
+            `New ${booking.contactPreference} lead 🔔`,
+            `<p style="color:#4a423d;font-size:15px;line-height:1.6;margin:0 0 16px">
+                <strong>${client?.name || "A client"}</strong> ${action}. Please reach out.
+             </p>
+             <table style="width:100%;border-collapse:collapse;margin:0 0 8px">
+                ${row("Name", client?.name || "—")}
+                ${row("Phone", phone, true)}
+                ${row("Email", client?.email || "—")}
+                ${row("Occasion", `${booking.occasion} · ${booking.guestCount} guests`)}
+                ${row("When", eventWhenOf(booking))}
+                ${row("Where", booking.location?.city || booking.location?.address || "—")}
+                ${row("Services", services || "—")}
+                ${row("Est. total", INR(booking.totalPrice))}
+             </table>
+             <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:14px 0 0">
+                Follow up in the admin Leads tab. Ref: ${booking._id}
+             </p>`,
+        ),
+        text:
+            `New ${booking.contactPreference} lead!\n\n` +
+            `${client?.name || "A client"} ${action}.\n` +
+            `Phone: ${phone}\nEmail: ${client?.email || "—"}\n` +
+            `${booking.occasion} · ${booking.guestCount} guests · ${eventWhenOf(booking)}\n` +
+            `Services: ${services}\nEst. total: ${INR(booking.totalPrice)}\nRef: ${booking._id}\n`,
+    };
+};

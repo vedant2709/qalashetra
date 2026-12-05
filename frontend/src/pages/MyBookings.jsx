@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { payForBooking } from "../lib/pay";
 import { timeRange } from "../lib/time";
+import { bookingWhatsAppLink } from "../lib/whatsapp";
 import PromoSection from "../components/PromoSection";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -171,6 +172,17 @@ export default function MyBookings() {
                     {payingId === b._id ? "Opening payment…" : `Pay ${RUPEE(advanceOf(b.totalPrice))} advance (40%)`}
                   </button>
                 </>
+              )}
+
+              {b.status === "requested" && b.contactPreference === "whatsapp" && bookingWhatsAppLink(b, user) && (
+                <a
+                  href={bookingWhatsAppLink(b, user)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary w-full mt-3 py-2.5 block text-center"
+                >
+                  Message us on WhatsApp
+                </a>
               )}
 
               {b.status === "completed" && b.paymentStatus === "advance_paid" && b.balanceAmount > 0 && (

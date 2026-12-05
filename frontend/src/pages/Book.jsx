@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import { bookingWhatsAppLink } from "../lib/whatsapp";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -20,6 +21,7 @@ export default function Book() {
   const [eventDate, setEventDate] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [contactPreference, setContactPreference] = useState("pay");
@@ -53,6 +55,7 @@ export default function Book() {
     setSelected((prev) => ({ ...prev, [key]: { ...prev[key], packageId } }));
 
   // Auto-check availability whenever the event date changes — no button to press.
+  // Debounced so flicking through dates coalesces into a single request.
   useEffect(() => {
     if (!eventDate) {
       setAvailability(null);
@@ -60,13 +63,16 @@ export default function Book() {
     }
     let cancelled = false;
     setChecking(true);
-    api
-      .checkAvailability(eventDate)
-      .then((res) => !cancelled && setAvailability(res.services))
-      .catch(() => !cancelled && setAvailability(null))
-      .finally(() => !cancelled && setChecking(false));
+    const t = setTimeout(() => {
+      api
+        .checkAvailability(eventDate)
+        .then((res) => !cancelled && setAvailability(res.services))
+        .catch(() => !cancelled && setAvailability(null))
+        .finally(() => !cancelled && setChecking(false));
+    }, 350);
     return () => {
       cancelled = true;
+      clearTimeout(t);
     };
   }, [eventDate]);
 
@@ -91,12 +97,13 @@ export default function Book() {
   }, [catalog, selected]);
 
   const currentDraft = () => ({
-    occasion, guestCount, eventDate, startTime, endTime, address, city, contactPreference, selected,
+    occasion, guestCount, phone, eventDate, startTime, endTime, address, city, contactPreference, selected,
   });
 
   const payloadFrom = (d) => ({
     occasion: d.occasion,
     guestCount: Number(d.guestCount),
+    phone: d.phone,
     eventDate: d.eventDate,
     startTime: d.startTime,
     endTime: d.endTime,
@@ -114,8 +121,22 @@ export default function Book() {
     setBusy(true);
     try {
       const { booking } = await api.createBooking(payloadFrom(d));
-      // Pay now → checkout; leads (whatsapp/callback) → My Bookings.
-      navigate(d.contactPreference === "pay" ? `/checkout/${booking._id}` : "/bookings");
+      // Pay now → checkout.
+      if (d.contactPreference === "pay") {
+        navigate(`/checkout/${booking._id}`);
+        return;
+      }
+      // Talk on WhatsApp → open a chat to our business number, pre-filled with
+      // all the booking details (same-tab nav opens the WhatsApp app on mobile).
+      if (d.contactPreference === "whatsapp") {
+        const link = bookingWhatsAppLink(booking, user);
+        if (link) {
+          window.location.href = link;
+          return;
+        }
+      }
+      // Callback (or no WhatsApp number configured) → just land in My Bookings.
+      navigate("/bookings");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -150,6 +171,7 @@ export default function Book() {
     }
     setOccasion(d.occasion || "");
     setGuestCount(d.guestCount ?? 100);
+    setPhone(d.phone || "");
     setEventDate(d.eventDate || "");
     setStartTime(d.startTime || "");
     setEndTime(d.endTime || "");
@@ -165,8 +187,10 @@ export default function Book() {
   if (!catalog) return <div className="text-on-surface-variant">Loading catalog…</div>;
 
   const timeValid = startTime && endTime && endTime > startTime;
+  // Indian mobile: 10 digits (6-9 start), optional +91 / 91 prefix.
+  const phoneValid = /^(\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g, ""));
   const canSubmit =
-    occasion && eventDate && timeValid && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
+    occasion && eventDate && timeValid && phoneValid && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
 
   return (
     <div className="space-y-5 pb-28">
@@ -298,6 +322,22 @@ export default function Book() {
             Availability for {shortDate(eventDate)} is shown on each service above. You can still book either way — we'll confirm your artists.
           </p>
         )}
+
+        <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Mobile number</label>
+        <input
+          type="tel"
+          inputMode="tel"
+          className="input mt-1"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="10-digit mobile"
+        />
+        {phone && !phoneValid && (
+          <p className="mt-1 font-body-sm text-body-sm text-error">Enter a valid 10-digit mobile number.</p>
+        )}
+        <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">
+          We'll use this to confirm your booking and reach you about the event.
+        </p>
 
         <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Address / venue</label>
         <input className="input mt-1" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Venue address" />

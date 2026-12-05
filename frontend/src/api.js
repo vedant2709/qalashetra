@@ -9,6 +9,7 @@
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 let csrfToken = null;
+let catalogCache = null; // the catalog is static — fetch it once per session
 
 async function fetchCsrf() {
   const res = await fetch(`${API}/api/csrf-token`, { credentials: "include" });
@@ -116,7 +117,7 @@ export const api = {
   verifyEmailCode: (code) => request("/api/auth/verify-email-code", { method: "POST", body: { code } }),
   resendVerification: () => request("/api/auth/resend-verification", { method: "POST" }),
   // catalog + bookings
-  catalog: () => request("/api/catalog"),
+  catalog: async () => (catalogCache ||= await request("/api/catalog")),
   checkAvailability: (date) => request(`/api/catalog/availability?date=${encodeURIComponent(date)}`),
   createBooking: (body) => request("/api/bookings", { method: "POST", body }),
   myBookings: () => request("/api/bookings/me"),

@@ -7,11 +7,17 @@ const email = z.preprocess(
     z.email("A valid email is required")
 );
 
+// Indian mobile — accepts "9876543210", "+919876543210", "91 98765 43210".
+const phone = z.preprocess(
+    (v) => (typeof v === "string" ? v.replace(/[\s-]/g, "") : v),
+    z.string().regex(/^(\+?91)?[6-9]\d{9}$/, "Enter a valid 10-digit mobile number")
+);
+
 export const registerSchema = z.object({
     name: z.string().trim().min(1, "Name is required"),
     email,
     password: z.string().min(6, "Password must be at least 6 characters"),
-    phone: z.string().trim().optional(),
+    phone, // required — we need a reachable number for bookings/notifications
     // role is constrained here too — "admin" can't even pass validation
     role: z.enum(["client", "artist"]).optional(),
 });
