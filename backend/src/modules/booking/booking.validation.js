@@ -12,10 +12,17 @@ const itemSchema = z.object({
 // 24-hour clock time, e.g. "09:30", "14:00".
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// Indian mobile — accepts "9876543210", "+919876543210", "91 98765 43210".
+const phone = z.preprocess(
+    (v) => (typeof v === "string" ? v.replace(/[\s-]/g, "") : v),
+    z.string().regex(/^(\+?91)?[6-9]\d{9}$/, "Enter a valid 10-digit mobile number")
+);
+
 export const createBookingSchema = z
     .object({
         occasion: z.enum(OCCASIONS),
         guestCount: z.number().int().min(1).max(100000),
+        phone,
         eventDate: z.coerce
             .date()
             .refine((d) => d.getTime() > Date.now(), "Event date must be in the future"),

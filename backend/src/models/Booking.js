@@ -45,6 +45,12 @@ const bookingSchema = new mongoose.Schema(
             required: true,
         },
         guestCount: { type: Number, required: true, min: 1 },
+
+        // Contact number for this booking — required for new bookings (see the
+        // create validation) so callbacks / WhatsApp reach the client. Optional
+        // in the schema so pre-existing bookings still re-save.
+        phone: { type: String, trim: true },
+
         eventDate: { type: Date, required: true },
 
         // Event window, captured from the client as 24h "HH:mm" strings. Optional

@@ -12,7 +12,7 @@ export default function Login() {
   const next = params.get("next"); // e.g. "/book" when resuming a booking
   const [mode, setMode] = useState("login");
   const [role, setRole] = useState("client");
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", phone: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -21,6 +21,10 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (mode === "register" && !/^(\+?91)?[6-9]\d{9}$/.test(form.phone.replace(/[\s-]/g, ""))) {
+      setError("Enter a valid 10-digit mobile number");
+      return;
+    }
     setBusy(true);
     try {
       const u =
@@ -59,6 +63,9 @@ export default function Login() {
           )}
           {mode === "register" && (
             <input className="input" placeholder="Full name" value={form.name} onChange={set("name")} required />
+          )}
+          {mode === "register" && (
+            <input className="input" type="tel" inputMode="tel" placeholder="Mobile number" value={form.phone} onChange={set("phone")} required />
           )}
           <input className="input" type="email" placeholder="Email" value={form.email} onChange={set("email")} required />
           <input className="input" type="password" placeholder="Password (min 6 chars)" value={form.password} onChange={set("password")} required minLength={6} />

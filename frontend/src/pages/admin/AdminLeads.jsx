@@ -5,7 +5,7 @@ import { timeRange } from "../../lib/time";
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
 function waLink(lead) {
-  const phone = (lead.client?.phone || "").replace(/\D/g, "");
+  const phone = (lead.phone || lead.client?.phone || "").replace(/\D/g, "");
   if (!phone) return null;
   const items = lead.items.map((it) => `${it.packageLabel}${it.quantity > 1 ? ` ×${it.quantity}` : ""}`).join(", ");
   const msg =
@@ -47,7 +47,7 @@ export default function AdminLeads() {
         <div className="space-y-4">
           {leads.map((b) => {
             const wa = waLink(b);
-            const phone = (b.client?.phone || "").replace(/\D/g, "");
+            const phone = (b.phone || b.client?.phone || "").replace(/\D/g, "");
             return (
               <div
                 key={b._id}
@@ -60,7 +60,7 @@ export default function AdminLeads() {
                     </div>
                     <div className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
                       {b.client?.email}
-                      {b.client?.phone ? ` · ${b.client.phone}` : " · no phone on file"}
+                      {b.phone || b.client?.phone ? ` · ${b.phone || b.client.phone}` : " · no phone on file"}
                     </div>
                     <div className="font-body-sm text-body-sm text-on-surface-variant capitalize mt-1">
                       {b.occasion} · {b.guestCount} guests · {new Date(b.eventDate).toLocaleDateString()}

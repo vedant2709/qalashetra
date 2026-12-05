@@ -45,9 +45,10 @@ const run = async () => {
     let sent = 0;
     for (const b of bookings) {
         const client = b.client;
-        if (!client?.email && !client?.phone) continue;
+        const phone = client?.phone || b.phone; // booking phone as fallback
+        if (!client?.email && !phone) continue;
         if (dryRun) {
-            console.log(`   would remind: ${client.email || client.phone} (${b._id})`);
+            console.log(`   would remind: ${client?.email || phone} (${b._id})`);
             continue;
         }
 
@@ -60,13 +61,13 @@ const run = async () => {
                 console.error(`   ✗ email ${client.email} (${b._id}): ${err.message}`);
             }
         }
-        if (client.phone && isWhatsAppConfigured()) {
+        if (phone && isWhatsAppConfigured()) {
             try {
-                const wa = eventReminderWhatsApp({ name: client.name, booking: b });
-                await sendWhatsApp({ to: client.phone, ...wa });
+                const wa = eventReminderWhatsApp({ name: client?.name, booking: b });
+                await sendWhatsApp({ to: phone, ...wa });
                 ok = true;
             } catch (err) {
-                console.error(`   ✗ whatsapp ${client.phone} (${b._id}): ${err.message}`);
+                console.error(`   ✗ whatsapp ${phone} (${b._id}): ${err.message}`);
             }
         }
 

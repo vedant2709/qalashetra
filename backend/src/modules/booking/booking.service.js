@@ -1,7 +1,12 @@
 import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
+import User from "../../models/User.js";
 import { CATALOG } from "../../config/catalog.js";
 import { FIRST_BOOKING_DISCOUNT_PERCENT } from "../../config/platform.js";
+import { sendMail } from "../../config/mailer.js";
+import { sendWhatsApp, isWhatsAppConfigured } from "../../config/whatsapp.js";
+import { adminLeadEmail } from "../../utils/emailTemplates.js";
+import { adminLeadWhatsApp } from "../../utils/whatsappMessages.js";
 
 const httpError = (message, statusCode) => {
     const e = new Error(message);
@@ -9,8 +14,40 @@ const httpError = (message, statusCode) => {
     return e;
 };
 
+// Alert the Qalashetra team about a new warm lead (callback / WhatsApp request)
+// so someone calls the client — email now, plus WhatsApp to each configured team
+// number once the Cloud API is live. Entirely best-effort.
+const notifyTeamOfLead = async (booking, client) => {
+    const to = process.env.ADMIN_NOTIFY_EMAIL;
+    if (to) {
+        try {
+            await sendMail({ to, ...adminLeadEmail({ booking, client }) });
+        } catch (err) {
+            console.error("✉️  Lead email failed:", err.message);
+        }
+    }
+
+    const numbers = (process.env.WHATSAPP_ADMIN_NUMBERS || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (numbers.length && isWhatsAppConfigured()) {
+        const wa = adminLeadWhatsApp({ booking, client });
+        for (const num of numbers) {
+            try {
+                await sendWhatsApp({ to: num, ...wa });
+            } catch (err) {
+                console.error(`💬 Lead WhatsApp to ${num} failed:`, err.message);
+            }
+        }
+    }
+};
+
 export const createBooking = async (client, input) => {
-    const { occasion, guestCount, eventDate, startTime, endTime, location, contactPreference, notes, items } = input;
+    const { occasion, guestCount, phone, eventDate, startTime, endTime, location, contactPreference, notes, items } = input;
+
+    // Backfill the client's profile phone from their first booking that has one,
+    // so future bookings + WhatsApp/callback outreach have a number on file.
+    if (phone && !client.phone) {
+        await User.updateOne({ _id: client._id, $or: [{ phone: { $exists: false } }, { phone: "" }] }, { $set: { phone } });
+    }
 
     // Single-artist model: every booking is staffed by exactly one artist.
     const recommendedArtists = 1;
@@ -50,10 +87,11 @@ export const createBooking = async (client, input) => {
     // status defaults to "requested" (lead captured before payment).
     // No promo yet → payable == subtotal − any welcome discount; a promo later
     // stacks on top and lowers totalPrice further.
-    return Booking.create({
+    const booking = await Booking.create({
         client: client._id,
         occasion,
         guestCount,
+        phone,
         eventDate,
         startTime,
         endTime,
@@ -67,6 +105,14 @@ export const createBooking = async (client, input) => {
         contactPreference: contactPreference ?? "pay",
         notes,
     });
+
+    // Warm leads (callback / WhatsApp) need a human to reach out — ping the team.
+    // Fire-and-forget so it never slows down or fails the booking response.
+    if (["whatsapp", "callback"].includes(booking.contactPreference)) {
+        notifyTeamOfLead(booking, client).catch((err) => console.error("Lead notify failed:", err.message));
+    }
+
+    return booking;
 };
 
 export const getMyBookings = async (clientId) => {
