@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
+import compression from "compression";
+import rateLimit from "express-rate-limit";
 import { doubleCsrf } from "csrf-csrf";
 import authRoutes from "./modules/auth/auth.routes.js";
 import bookingRoutes from "./modules/booking/booking.routes.js";
@@ -16,8 +18,25 @@ import { getAvailability } from "./modules/availability/availability.service.js"
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
 
+// We sit behind one reverse proxy (Render) in production, so trust the first
+// X-Forwarded-For hop — this makes req.ip (and thus rate limiting) use the real
+// client IP instead of the proxy's.
+app.set("trust proxy", 1);
+
+// General per-IP limiter for the app's API (auth has its own stricter limiter).
+// Generous enough for normal use, tight enough to stop scripted abuse / brute
+// force. Very relaxed in dev so testing never locks you out.
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isProd ? 600 : 100000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many requests — please slow down and try again shortly." },
+});
+
 // --- Global middleware ---
 app.use(helmet());          // secure HTTP headers (CSP, nosniff, hides X-Powered-By, etc.)
+app.use(compression());     // gzip JSON/HTML responses — smaller payloads, faster loads
 
 // --- CORS (credentialed) ---
 // Allowed origins = CLIENT_URL (the canonical app URL, also used to build email
@@ -72,7 +91,7 @@ app.get("/api/catalog", (req, res) => {
 
 // --- Availability check: how many artists are free per service on a date ---
 // Read-only / advisory (the "Check availability" button). Nothing is reserved.
-app.get("/api/catalog/availability", async (req, res, next) => {
+app.get("/api/catalog/availability", apiLimiter, async (req, res, next) => {
     try {
         if (!req.query.date) return res.status(400).json({ message: "A date is required" });
         res.json(await getAvailability(req.query.date));
@@ -85,10 +104,10 @@ app.get("/api/catalog/availability", async (req, res, next) => {
 // The brute-force limiter lives on login/register inside authRoutes, not here,
 // so frequent calls like GET /me don't burn the login budget.
 app.use("/api/auth", doubleCsrfProtection, authRoutes);
-app.use("/api/bookings", doubleCsrfProtection, bookingRoutes);
+app.use("/api/bookings", apiLimiter, doubleCsrfProtection, bookingRoutes);
 app.use("/api/admin", doubleCsrfProtection, adminRoutes);
-app.use("/api/payments", doubleCsrfProtection, paymentRoutes);
-app.use("/api/artist", doubleCsrfProtection, artistRoutes);
+app.use("/api/payments", apiLimiter, doubleCsrfProtection, paymentRoutes);
+app.use("/api/artist", apiLimiter, doubleCsrfProtection, artistRoutes);
 
 app.use(notFound);                  // no route matched → JSON 404
 app.use(errorHandler);              // MUST be last — after all routes
