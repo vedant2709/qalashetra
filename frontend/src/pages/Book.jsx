@@ -1,17 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { bookingWhatsAppLink } from "../lib/whatsapp";
+import PageLoader from "../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const DRAFT_KEY = "qala_booking_draft"; // carries the config through login
+const PRESELECT_KEY = "qala_preselect"; // {service, packageId} chosen on a Service Details page
+
+// Human-friendly icon + one-liner per service (keeps the internal pricingType
+// jargon out of the UI).
+const SERVICE_META = {
+  caricature: { icon: "draw", tagline: "Live 3-minute guest portraits" },
+  doodle: { icon: "gesture", tagline: "Live collaborative doodle station" },
+  weddingpainting: { icon: "palette", tagline: "Your wedding painted live on canvas" },
+};
+const fromPrice = (svc) => Math.min(...Object.values(svc.packages).map((p) => p.price));
 
 export default function Book() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  // Where the user came from (a Service Details page), for the Back button.
+  const [backTo, setBackTo] = useState(() => location.state?.from || null);
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,6 +40,7 @@ export default function Book() {
   const [city, setCity] = useState("");
   const [contactPreference, setContactPreference] = useState("pay");
   const [selected, setSelected] = useState({}); // service -> { packageId, quantity }
+  const [editingServices, setEditingServices] = useState(false); // expand the picker on /book
 
   // Advisory, auto-fetched availability for the chosen date. Shown as a status
   // pill on each service card (Available / Limited / Not available). Not enforced.
@@ -35,6 +50,36 @@ export default function Book() {
   useEffect(() => {
     api.catalog().then(setCatalog).catch((e) => setError(e.message));
   }, []);
+
+  // Fallback for the Back button if navigation state was lost (e.g. refresh).
+  useEffect(() => {
+    if (!backTo) {
+      const stored = localStorage.getItem("qala_book_from");
+      if (stored) setBackTo(stored);
+    }
+    localStorage.removeItem("qala_book_from");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A package pre-selected on a Service Details page (service + packageId),
+  // applied for everyone (logged in or not) so the choice carries into the flow.
+  // A full draft resume (post-login) takes precedence and skips this.
+  useEffect(() => {
+    if (!catalog) return;
+    if (localStorage.getItem(DRAFT_KEY)) return;
+    const raw = localStorage.getItem(PRESELECT_KEY);
+    if (!raw) return;
+    localStorage.removeItem(PRESELECT_KEY);
+    try {
+      const { service, packageId } = JSON.parse(raw);
+      const svc = catalog.services[service];
+      if (!svc || svc.comingSoon) return;
+      const pid = svc.packages[packageId] ? packageId : Object.keys(svc.packages)[0];
+      setSelected((prev) => ({ ...prev, [service]: { packageId: pid, quantity: 1 } }));
+    } catch {
+      // ignore a malformed preselect
+    }
+  }, [catalog]);
 
   const toggleService = (key) => {
     setSelected((prev) => {
@@ -102,7 +147,7 @@ export default function Book() {
 
   const payloadFrom = (d) => ({
     occasion: d.occasion,
-    guestCount: Number(d.guestCount),
+    guestCount: Number(d.guestCount) || 50,
     phone: d.phone,
     eventDate: d.eventDate,
     startTime: d.startTime,
@@ -184,16 +229,41 @@ export default function Book() {
   }, [catalog, user]);
 
   if (error && !catalog) return <div className="text-on-error-container">{error}</div>;
-  if (!catalog) return <div className="text-on-surface-variant">Loading catalog…</div>;
+  if (!catalog) return <PageLoader fullscreen={false} />;
 
   const timeValid = startTime && endTime && endTime > startTime;
   // Indian mobile: 10 digits (6-9 start), optional +91 / 91 prefix.
   const phoneValid = /^(\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g, ""));
-  const canSubmit =
-    occasion && eventDate && timeValid && phoneValid && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
+  const hasSelection = Object.keys(selected).length > 0;
+  const showPicker = !hasSelection || editingServices; // summary when a selection exists
+  const canSubmit = hasSelection && occasion && eventDate && timeValid && phoneValid && address;
+
+  // Tells the user exactly what's left before they can proceed.
+  const nextStepHint =
+    !hasSelection ? "Choose a service"
+      : !occasion ? "Pick an occasion"
+      : !eventDate ? "Choose your event date"
+      : !timeValid ? "Add a valid start & end time"
+      : !phoneValid ? "Add your mobile number"
+      : !address ? "Add the venue address"
+      : null;
+
+  const ctaLabel =
+    contactPreference === "whatsapp" ? "Continue on WhatsApp"
+      : contactPreference === "callback" ? "Request callback"
+      : "Review & pay";
 
   return (
     <div className="space-y-5 pb-28">
+      {backTo && (
+        <Link
+          to={backTo}
+          className="inline-flex items-center gap-1 text-label-md font-label-md text-on-surface-variant hover:text-primary transition-colors"
+        >
+          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+          Back to service
+        </Link>
+      )}
       <div>
         <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">Book your artists</h1>
         <p className="font-body-md text-body-md text-on-surface-variant">
@@ -201,7 +271,139 @@ export default function Book() {
         </p>
       </div>
 
-      <Section n="1" title="Occasion">
+      {!showPicker && (
+        <Section n="1" title="Your selection">
+          <div className="space-y-2">
+            {Object.entries(selected).map(([key, sel]) => {
+              const svc = catalog.services[key];
+              const pkg = svc.packages[sel.packageId];
+              const meta = SERVICE_META[key] || {};
+              return (
+                <div key={key} className="flex items-center gap-3 rounded-xl border border-secondary/30 bg-secondary/[0.04] p-3.5">
+                  <span className="w-11 h-11 rounded-xl grid place-items-center shrink-0 bg-secondary text-on-secondary">
+                    <span className="material-symbols-outlined text-[24px]">{meta.icon || "palette"}</span>
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-label-lg text-label-lg text-primary">{svc.label}</span>
+                    <span className="block text-body-sm text-on-surface-variant">{pkg.label}</span>
+                  </span>
+                  <span className="font-label-lg text-label-lg text-primary shrink-0">{RUPEE(pkg.price)}</span>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setEditingServices(true)}
+              className="inline-flex items-center gap-1 mt-1 text-label-md font-label-md text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">edit</span> Change
+            </button>
+          </div>
+        </Section>
+      )}
+
+      {showPicker && (
+      <Section n="1" title="Choose your service">
+        <div className="space-y-3">
+          {Object.entries(catalog.services).map(([key, svc]) => {
+            const meta = SERVICE_META[key] || {};
+
+            // Not launched yet → a non-selectable "Coming soon" card.
+            if (svc.comingSoon) {
+              return (
+                <div key={key} className="rounded-2xl border border-outline-variant/40 p-3.5 flex items-center gap-3 opacity-70">
+                  <span className="w-11 h-11 rounded-xl grid place-items-center shrink-0 bg-surface-container text-on-surface-variant">
+                    <span className="material-symbols-outlined text-[24px]">{meta.icon || "palette"}</span>
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="font-label-lg text-label-lg text-on-surface-variant">{svc.label}</span>
+                    <span className="block text-body-sm text-on-surface-variant truncate">{meta.tagline}</span>
+                  </span>
+                  <span className="shrink-0 text-label-sm font-label-md px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant/50">
+                    Coming soon
+                  </span>
+                </div>
+              );
+            }
+
+            const sel = selected[key];
+            const st = statusFor(key);
+            return (
+              <div
+                key={key}
+                className={`rounded-2xl border overflow-hidden transition ${
+                  sel ? "border-secondary ring-1 ring-secondary/25 bg-secondary/[0.04]" : "border-outline-variant/50"
+                }`}
+              >
+                {/* Tap the whole row to add / remove the service */}
+                <button
+                  type="button"
+                  onClick={() => toggleService(key)}
+                  className="w-full flex items-center gap-3 p-3.5 text-left select-none active:scale-[0.99] transition"
+                >
+                  <span className={`w-11 h-11 rounded-xl grid place-items-center shrink-0 transition-colors ${sel ? "bg-secondary text-on-secondary" : "bg-secondary-container/60 text-on-secondary-container"}`}>
+                    <span className="material-symbols-outlined text-[24px]">{meta.icon || "palette"}</span>
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="flex items-center gap-2 flex-wrap">
+                      <span className="font-label-lg text-label-lg text-primary">{svc.label}</span>
+                      {st && (
+                        <span className={`inline-flex items-center gap-1 text-label-sm ${st.cls || ""}`} style={st.style}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                          {st.text}
+                        </span>
+                      )}
+                    </span>
+                    <span className="block text-body-sm text-on-surface-variant truncate">{meta.tagline}</span>
+                  </span>
+                  <span className="text-right shrink-0">
+                    <span className="block text-[10px] uppercase tracking-wider text-on-surface-variant">from</span>
+                    <span className="font-label-lg text-label-lg text-primary">{RUPEE(fromPrice(svc))}</span>
+                  </span>
+                  <span className={`w-7 h-7 rounded-full grid place-items-center shrink-0 border transition-colors ${sel ? "bg-secondary border-secondary text-on-secondary" : "border-outline-variant text-on-surface-variant"}`}>
+                    <span className="material-symbols-outlined text-[18px]">{sel ? "check" : "add"}</span>
+                  </span>
+                </button>
+
+                {sel && (
+                  <div className="px-3.5 pb-3.5 pt-1 space-y-2">
+                    <div className="text-label-sm text-on-surface-variant">Pick a package</div>
+                    {Object.entries(svc.packages).map(([pid, pkg]) => {
+                      const active = sel.packageId === pid;
+                      return (
+                        <button
+                          key={pid}
+                          onClick={() => pickPackage(key, pid)}
+                          className={`w-full flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left select-none transition active:scale-[0.99] ${
+                            active ? "border-secondary bg-secondary/5 ring-1 ring-secondary/30" : "border-outline-variant/50 bg-surface-container-lowest"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${active ? "border-secondary" : "border-outline-variant"}`}>
+                              {active && <span className="w-2.5 h-2.5 rounded-full bg-secondary" />}
+                            </span>
+                            <span className="font-label-md text-label-md text-on-surface">{pkg.label}</span>
+                          </span>
+                          <span className="font-semibold text-secondary">{RUPEE(pkg.price)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {hasSelection && (
+          <button type="button" onClick={() => setEditingServices(false)} className="btn-primary mt-4">
+            Done
+          </button>
+        )}
+      </Section>
+      )}
+
+      <Section n="2" title="Event details">
+        <label className="block text-label-md font-label-md text-on-surface-variant mb-2">Occasion</label>
         <div className="flex flex-wrap gap-2">
           {catalog.occasions.map((o) => (
             <Chip key={o} active={occasion === o} onClick={() => setOccasion(o)}>
@@ -209,77 +411,8 @@ export default function Book() {
             </Chip>
           ))}
         </div>
-        <label className="block mt-4 text-label-md font-label-md text-on-surface-variant">Guest count</label>
-        <input
-          type="number"
-          min="1"
-          className="input mt-1 max-w-[160px]"
-          value={guestCount}
-          onChange={(e) => setGuestCount(e.target.value)}
-        />
-        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-          Helps us plan — one dedicated artist will cover your event.
-        </p>
-      </Section>
 
-      <Section n="2" title="Services & package">
-        <div className="space-y-3">
-          {Object.entries(catalog.services).map(([key, svc]) => {
-            const sel = selected[key];
-            return (
-              <div
-                key={key}
-                className={`rounded-2xl border p-3 transition ${
-                  sel ? "border-secondary bg-secondary/5" : "border-outline-variant/50"
-                }`}
-              >
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={!!sel}
-                    onChange={() => toggleService(key)}
-                    className="accent-secondary w-4 h-4"
-                  />
-                  <span className="font-label-lg text-label-lg text-primary">{svc.label}</span>
-                  <span className="font-body-sm text-body-sm text-on-surface-variant">· {svc.pricingType}</span>
-                  {(() => {
-                    const st = statusFor(key);
-                    if (!st) return null;
-                    return (
-                      <span
-                        className={`ml-auto inline-flex items-center gap-1.5 text-label-sm font-label-md ${st.cls || ""}`}
-                        style={st.style}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                        {st.text}
-                      </span>
-                    );
-                  })()}
-                </label>
-                {sel && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {Object.entries(svc.packages).map(([pid, pkg]) => (
-                      <button
-                        key={pid}
-                        onClick={() => pickPackage(key, pid)}
-                        className={`text-left rounded-xl border px-3 py-2 bg-surface-container-lowest cursor-pointer transition ${
-                          sel.packageId === pid ? "border-secondary ring-1 ring-secondary/30" : "border-outline-variant/50"
-                        }`}
-                      >
-                        <div className="font-label-md text-label-md text-on-surface">{pkg.label}</div>
-                        <div className="text-secondary font-semibold">{RUPEE(pkg.price)}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </Section>
-
-      <Section n="3" title="Your details">
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3 mt-4">
           <div>
             <label className="text-label-md font-label-md text-on-surface-variant">Event date</label>
             <input
@@ -323,6 +456,21 @@ export default function Book() {
           </p>
         )}
 
+        <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">
+          Guest count <span className="font-normal text-on-surface-variant/70">(optional)</span>
+        </label>
+        <input
+          type="number"
+          min="1"
+          className="input mt-1 max-w-[160px]"
+          value={guestCount}
+          onChange={(e) => setGuestCount(e.target.value)}
+          placeholder="e.g. 100"
+        />
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          Helps us plan — one dedicated artist will cover your event.
+        </p>
+
         <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Mobile number</label>
         <input
           type="tel"
@@ -342,17 +490,36 @@ export default function Book() {
         <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Address / venue</label>
         <input className="input mt-1" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Venue address" />
 
-        <label className="text-label-md font-label-md text-on-surface-variant mt-4 block">How would you like to proceed?</label>
-        <div className="flex flex-wrap gap-2 mt-1">
+        <label className="text-label-md font-label-md text-on-surface-variant mt-5 block">How would you like to proceed?</label>
+        <div className="space-y-2 mt-2">
           {[
-            ["pay", "Pay now"],
-            ["whatsapp", "Talk on WhatsApp"],
-            ["callback", "Request a callback"],
-          ].map(([v, l]) => (
-            <Chip key={v} active={contactPreference === v} onClick={() => setContactPreference(v)}>
-              {l}
-            </Chip>
-          ))}
+            ["pay", "credit_card", "Pay now", "Pay 40% advance to confirm instantly"],
+            ["whatsapp", "chat", "Talk on WhatsApp", "Chat with our team about your event"],
+            ["callback", "call", "Request a callback", "We'll call you to finalise the details"],
+          ].map(([v, icon, title, sub]) => {
+            const active = contactPreference === v;
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setContactPreference(v)}
+                className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left select-none transition active:scale-[0.99] ${
+                  active ? "border-secondary bg-secondary/5 ring-1 ring-secondary/30" : "border-outline-variant/50"
+                }`}
+              >
+                <span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${active ? "bg-secondary text-on-secondary" : "bg-surface-container text-on-surface-variant"}`}>
+                  <span className="material-symbols-outlined text-[22px]">{icon}</span>
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-label-md text-label-md text-primary">{title}</span>
+                  <span className="block text-body-sm text-on-surface-variant">{sub}</span>
+                </span>
+                <span className={`w-5 h-5 rounded-full border grid place-items-center shrink-0 ${active ? "border-secondary" : "border-outline-variant"}`}>
+                  {active && <span className="w-2.5 h-2.5 rounded-full bg-secondary" />}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </Section>
 
@@ -360,14 +527,22 @@ export default function Book() {
         <div className="text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 bg-surface-container-lowest border-t border-outline-variant/40 shadow-[0_-4px_20px_-6px_rgba(10,41,71,0.1)]">
-        <div className="max-w-3xl mx-auto px-margin py-3 flex items-center justify-between">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/40 shadow-[0_-4px_20px_-6px_rgba(10,41,71,0.1)] safe-bottom">
+        {nextStepHint && (
+          <div className="max-w-3xl mx-auto px-margin pt-2">
+            <p className="text-center text-body-sm text-on-surface-variant">
+              <span className="material-symbols-outlined text-[15px] align-[-2px] text-secondary">arrow_upward</span>{" "}
+              {nextStepHint}
+            </p>
+          </div>
+        )}
+        <div className="max-w-3xl mx-auto px-margin py-3 flex items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Total · fixed</div>
+            <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Estimated total</div>
             <div className="font-headline-sm text-headline-sm text-primary">{RUPEE(total)}</div>
           </div>
-          <button disabled={!canSubmit || busy} onClick={submit} className="btn-primary px-6 py-3">
-            {busy ? "Booking…" : "Confirm booking →"}
+          <button disabled={!canSubmit || busy} onClick={submit} className="btn-primary px-6 py-3 text-base">
+            {busy ? "Please wait…" : `${ctaLabel} →`}
           </button>
         </div>
       </div>
@@ -378,8 +553,8 @@ export default function Book() {
 function Section({ n, title, children }) {
   return (
     <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)]">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="w-6 h-6 rounded-lg bg-secondary-container text-on-secondary-container text-label-sm font-bold grid place-items-center">
+      <div className="flex items-center gap-2.5 mb-4">
+        <span className="w-7 h-7 rounded-lg bg-secondary-container text-on-secondary-container text-label-md font-bold grid place-items-center">
           {n}
         </span>
         <h2 className="font-headline-sm text-headline-sm text-primary">{title}</h2>
@@ -393,9 +568,9 @@ function Chip({ active, children, ...props }) {
   return (
     <button
       {...props}
-      className={`px-4 py-2 rounded-full border text-label-md font-label-md cursor-pointer transition ${
+      className={`px-4 py-2.5 min-h-11 rounded-full border text-label-md font-label-md cursor-pointer select-none transition active:scale-[0.97] ${
         active
-          ? "border-secondary bg-secondary/10 text-secondary"
+          ? "border-secondary bg-secondary/10 text-secondary font-semibold"
           : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant"
       }`}
     >

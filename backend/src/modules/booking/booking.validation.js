@@ -25,7 +25,13 @@ export const createBookingSchema = z
         phone,
         eventDate: z.coerce
             .date()
-            .refine((d) => d.getTime() > Date.now(), "Event date must be in the future"),
+            // Allow same-day bookings: accept today (date resolves to 00:00 UTC) or
+            // later, so an event booked for today isn't rejected as "in the past".
+            .refine((d) => {
+                const startOfToday = new Date();
+                startOfToday.setUTCHours(0, 0, 0, 0);
+                return d.getTime() >= startOfToday.getTime();
+            }, "Event date can't be in the past"),
         startTime: z.string().regex(HHMM, "Start time must be in HH:mm (24h) format"),
         endTime: z.string().regex(HHMM, "End time must be in HH:mm (24h) format"),
         location: z.object({

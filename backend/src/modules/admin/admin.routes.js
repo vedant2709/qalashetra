@@ -15,6 +15,7 @@ router.get("/bookings", admin.listBookings);   // Request Queue (?status=request
 router.get("/leads", admin.listLeads);          // unpaid warm leads
 router.get("/artists", admin.listArtists);      // all artists (+ approval & profile)
 router.get("/earnings", admin.getEarnings);     // platform commission earnings
+router.get("/email-stats", admin.getEmailStats); // transactional email usage
 
 router.patch("/bookings/:id/assign", validate(assignSchema), admin.assignArtists);
 router.patch("/bookings/:id/status", validate(statusSchema), admin.updateStatus);

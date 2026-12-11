@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import EmailLog from "../models/EmailLog.js";
 
 /**
  * Transactional email via Resend's HTTP API.
@@ -30,7 +31,7 @@ export const isMailConfigured = () => resend !== null;
  * configured, or (statusCode 502) if Resend rejects the send — so callers can
  * decide whether that's fatal (resend) or best-effort (registration).
  */
-export const sendMail = async ({ to, subject, html, text }) => {
+export const sendMail = async ({ to, subject, html, text, category = "other" }) => {
     if (!resend) {
         const err = new Error("Email service is not configured");
         err.statusCode = 503;
@@ -44,6 +45,13 @@ export const sendMail = async ({ to, subject, html, text }) => {
         const err = new Error(error.message || "Failed to send email");
         err.statusCode = 502;
         throw err;
+    }
+
+    // Best-effort usage log — never fail the send on it.
+    try {
+        await EmailLog.create({ category, to, subject });
+    } catch (logErr) {
+        console.error("📊 Email log failed:", logErr.message);
     }
     return data; // { id: "..." }
 };

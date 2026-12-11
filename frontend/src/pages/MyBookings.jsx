@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { payForBooking } from "../lib/pay";
 import { timeRange } from "../lib/time";
 import { bookingWhatsAppLink } from "../lib/whatsapp";
+import { BookingCardSkeleton } from "../components/Skeleton";
 import PromoSection from "../components/PromoSection";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -95,7 +96,14 @@ export default function MyBookings() {
   const advanceOf = (total) => Math.round((total * 40) / 100);
 
   if (error) return <div className="text-on-error-container">{error}</div>;
-  if (!bookings) return <div className="text-on-surface-variant">Loading…</div>;
+  if (!bookings)
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-44" />
+        <BookingCardSkeleton />
+        <BookingCardSkeleton />
+      </div>
+    );
 
   return (
     <div className="space-y-4">
@@ -107,10 +115,16 @@ export default function MyBookings() {
       </div>
 
       {bookings.length === 0 ? (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
-          No bookings yet.{" "}
-          <Link to="/book" className="text-secondary font-semibold">
-            Book your first artist →
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-10 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-secondary/10 text-secondary grid place-items-center mx-auto mb-4">
+            <span className="material-symbols-outlined text-[32px]">celebration</span>
+          </div>
+          <h2 className="font-headline-sm text-headline-sm text-primary">No bookings yet</h2>
+          <p className="font-body-md text-body-md text-on-surface-variant mt-1 mb-5">
+            Your celebrations will show up here once you book an artist.
+          </p>
+          <Link to="/book" className="btn-primary px-6 py-3">
+            Book your first artist
           </Link>
         </div>
       ) : (

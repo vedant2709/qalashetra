@@ -71,6 +71,9 @@ async function csrfFor(jar) {
 
 const uniqueEmail = () => `qa_${Date.now()}_${Math.floor(Math.random() * 1e6)}@test.com`;
 
+// A valid Indian mobile for register/booking (phone is required but not unique).
+const validPhone = () => "9" + String(Math.floor(100000000 + Math.random() * 899999999));
+
 // A date ~30 days out, for valid eventDate fields
 const futureDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -82,10 +85,12 @@ async function db() {
         dbConnected = true;
     }
 }
-// Flip emailVerified without needing the emailed token (hash is one-way).
+// Flip emailVerified without needing the emailed token (hash is one-way). Also
+// consume the first-booking welcome discount so price assertions below are
+// deterministic (the discount has its own dedicated test).
 async function markVerified(email) {
     await db();
-    await User.updateOne({ email }, { $set: { emailVerified: true } });
+    await User.updateOne({ email }, { $set: { emailVerified: true, firstBookingDiscountUsed: true } });
 }
 // Plant a known email-verification token (expiry in ms from now) so we can
 // exercise POST /verify-email end-to-end.
@@ -96,10 +101,21 @@ async function setVerifyToken(email, rawToken, ttlMs = 60_000) {
         { $set: { emailVerifyTokenHash: sha256(rawToken), emailVerifyExpires: new Date(Date.now() + ttlMs) } },
     );
 }
-// Attach a Razorpay orderId to a booking so a webhook event can target it.
+// Plant a known 6-digit verification code so we can exercise the in-page
+// POST /verify-email-code flow.
+async function setVerifyCode(email, rawCode, ttlMs = 60_000) {
+    await db();
+    await User.updateOne(
+        { email },
+        { $set: { emailVerifyCodeHash: sha256(rawCode), emailVerifyExpires: new Date(Date.now() + ttlMs), emailVerifyAttempts: 0 } },
+    );
+}
+
+// Attach a Razorpay ADVANCE orderId to a booking so a webhook event can target
+// it (the advance payment is what confirms a booking → paid).
 async function setBookingOrderId(bookingId, orderId) {
     await db();
-    await Booking.updateOne({ _id: bookingId }, { $set: { "payment.orderId": orderId } });
+    await Booking.updateOne({ _id: bookingId }, { $set: { "payment.advance.orderId": orderId } });
 }
 // Send a Razorpay-style webhook with a correct (or deliberately bad) signature.
 async function postWebhook(bodyObj, { signature } = {}) {
@@ -122,7 +138,7 @@ async function registerClient(role, { verified = true } = {}) {
     const csrf = await csrfFor(jar);
     const email = uniqueEmail();
     await req(jar, "POST", "/api/auth/register", {
-        csrf, body: { name: "Client", email, password: "secret123", ...(role ? { role } : {}) },
+        csrf, body: { name: "Client", email, phone: validPhone(), password: "secret123", ...(role ? { role } : {}) },
     });
     if (verified) await markVerified(email);
     return jar;
@@ -134,7 +150,7 @@ async function registerUser(role, { verified = true } = {}) {
     const csrf = await csrfFor(jar);
     const email = uniqueEmail();
     const r = await req(jar, "POST", "/api/auth/register", {
-        csrf, body: { name: "U", email, password: "secret123", ...(role ? { role } : {}) },
+        csrf, body: { name: "U", email, phone: validPhone(), password: "secret123", ...(role ? { role } : {}) },
     });
     if (verified) await markVerified(email);
     return { jar, email, user: r.data.user };
@@ -221,7 +237,7 @@ async function run() {
         const csrf = await csrfFor(jar);
         const email = uniqueEmail();
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Asha", email, password: "secret123" },
+            csrf, body: { name: "Asha", email, phone: validPhone(), password: "secret123" },
         });
         eq(r.status, 201, "status");
         eq(r.data.user.email, email, "user.email");
@@ -233,7 +249,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Asha", email: uniqueEmail(), password: "secret123" },
+            csrf, body: { name: "Asha", email: uniqueEmail(), phone: validPhone(), password: "secret123" },
         });
         const tokenCookie = r.setCookies.find((c) => c.startsWith("token="));
         assert(tokenCookie, "no token cookie set");
@@ -253,7 +269,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Default", email: uniqueEmail(), password: "secret123" },
+            csrf, body: { name: "Default", email: uniqueEmail(), phone: validPhone(), password: "secret123" },
         });
         eq(r.status, 201, "status");
         eq(r.data.user.role, "client", "default role should be client");
@@ -263,7 +279,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Raj", email: uniqueEmail(), password: "secret123", role: "artist" },
+            csrf, body: { name: "Raj", email: uniqueEmail(), phone: validPhone(), password: "secret123", role: "artist" },
         });
         eq(r.status, 201, "status");
         eq(r.data.user.role, "artist", "role should be artist");
@@ -273,9 +289,9 @@ async function run() {
         const jar = new Jar();
         const email = uniqueEmail();
         let csrf = await csrfFor(jar);
-        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, password: "secret123" } });
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, phone: validPhone(), password: "secret123" } });
         csrf = await csrfFor(jar);
-        const r = await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, password: "secret123" } });
+        const r = await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "A", email, phone: validPhone(), password: "secret123" } });
         eq(r.status, 409, "status");
     });
 
@@ -368,7 +384,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Known", email: known.email, password: known.password },
+            csrf, body: { name: "Known", email: known.email, phone: validPhone(), password: known.password },
         });
     }
 
@@ -410,7 +426,7 @@ async function run() {
         let csrf = await csrfFor(jar);
         const email = uniqueEmail();
         const reg = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Flow", email, password: "secret123" },
+            csrf, body: { name: "Flow", email, phone: validPhone(), password: "secret123" },
         });
         eq(reg.status, 201, "register status");
 
@@ -446,7 +462,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Tamper", email: uniqueEmail(), password: "secret123" },
+            csrf, body: { name: "Tamper", email: uniqueEmail(), phone: validPhone(), password: "secret123" },
         });
         const real = jar.cookies.token;
         assert(real, "expected a token cookie to tamper with");
@@ -464,30 +480,32 @@ async function run() {
 
     console.log("\n── Bookings (create / list / get) ──");
 
-    await test("create booking → 201, status requested, price computed server-side", async () => {
+    await test("create booking → 201, single-artist price computed server-side", async () => {
         const jar = await registerClient();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/bookings", {
             csrf,
             body: {
                 occasion: "wedding",
-                guestCount: 100,                    // → recommends 2 artists
+                guestCount: 100,
+                phone: validPhone(),
                 eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
                 location: { address: "123 MG Road", city: "Pune" },
                 items: [
-                    { service: "caricature", packageId: "half_4h", quantity: 2 }, // 4000 × 2 = 8000
-                    { service: "mehndi", packageId: "upto_10" },                  // 4500 × 1 = 4500
+                    { service: "caricature", packageId: "half_4h", quantity: 2 }, // qty FORCED to 1 → 4000
                 ],
             },
         });
         eq(r.status, 201, "status");
         const b = r.data.booking;
         eq(b.status, "requested", "booking.status");
-        eq(b.totalPrice, 12500, "totalPrice (8000 + 4500)");
-        eq(b.items.length, 2, "items length");
-        eq(b.items[0].lineTotal, 8000, "caricature lineTotal");
+        eq(b.totalPrice, 4000, "totalPrice = one caricature artist, Half Day");
+        eq(b.items.length, 1, "items length");
+        eq(b.items[0].quantity, 1, "quantity forced to 1 (single-artist model)");
+        eq(b.items[0].lineTotal, 4000, "caricature lineTotal (1 artist)");
         eq(b.items[0].packageLabel, "Half Day · 4 hrs", "packageLabel snapshot");
-        eq(b.recommendedArtists, 2, "recommendedArtists (100 ÷ 50)");
+        eq(b.recommendedArtists, 1, "recommendedArtists = 1 (single-artist)");
     });
 
     await test("price tampering ignored — server recomputes from catalog", async () => {
@@ -498,7 +516,9 @@ async function run() {
             body: {
                 occasion: "party",
                 guestCount: 20,
+                phone: validPhone(),
                 eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
                 location: { address: "1 Low St" },
                 totalPrice: 1,                                  // spoofed — must be ignored
                 items: [{ service: "caricature", packageId: "mini_2h", quantity: 1, unitPrice: 1, lineTotal: 1 }],
@@ -544,7 +564,7 @@ async function run() {
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/bookings", {
             csrf, body: { occasion: "party", guestCount: 10, eventDate: "2000-01-01",
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         eq(r.status, 400, "status");
     });
@@ -554,7 +574,7 @@ async function run() {
         const csrf = await csrfFor(jar); // valid csrf, but no auth cookie
         const r = await req(jar, "POST", "/api/bookings", {
             csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         eq(r.status, 401, "status");
     });
@@ -563,7 +583,7 @@ async function run() {
         const jar = await registerClient(); // logged in, but omit the csrf header
         const r = await req(jar, "POST", "/api/bookings", {
             body: { occasion: "party", guestCount: 10, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         eq(r.status, 403, "status");
     });
@@ -572,8 +592,9 @@ async function run() {
         const jar = await registerClient();
         let csrf = await csrfFor(jar);
         await req(jar, "POST", "/api/bookings", {
-            csrf, body: { occasion: "birthday", guestCount: 30, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "nailart", packageId: "upto_5" }] },
+            csrf, body: { occasion: "birthday", guestCount: 30, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         const r = await req(jar, "GET", "/api/bookings/me");
         eq(r.status, 200, "status");
@@ -585,8 +606,9 @@ async function run() {
         const owner = await registerClient();
         const csrf = await csrfFor(owner);
         const created = await req(owner, "POST", "/api/bookings", {
-            csrf, body: { occasion: "corporate", guestCount: 200, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "livepainting", packageId: "half_4h" }] },
+            csrf, body: { occasion: "corporate", guestCount: 200, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         const id = created.data.booking._id;
 
@@ -622,7 +644,7 @@ async function run() {
             const jar = new Jar();
             const csrf = await csrfFor(jar);
             const r = await req(jar, "POST", "/api/auth/register", {
-                csrf, body: { name: "Race", email, password: "secret123" },
+                csrf, body: { name: "Race", email, phone: validPhone(), password: "secret123" },
             });
             return r.status;
         };
@@ -670,8 +692,9 @@ async function run() {
         const r = await req(clientJar, "POST", "/api/bookings", {
             csrf,
             body: {
-                occasion: "party", guestCount: 10, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }],
+                occasion: "party", guestCount: 10, phone: validPhone(),
+                eventDate: futureDate(), startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }],
                 ...body,
             },
         });
@@ -745,14 +768,16 @@ async function run() {
         const leadClient = await registerClient();
         let csrf = await csrfFor(leadClient);
         await req(leadClient, "POST", "/api/bookings", {
-            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(), contactPreference: "callback",
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00", contactPreference: "callback",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
         const payClient = await registerClient();
         csrf = await csrfFor(payClient);
         await req(payClient, "POST", "/api/bookings", {
-            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(), contactPreference: "pay",
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00", contactPreference: "pay",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
         });
 
         const r = await req(admin, "GET", "/api/admin/leads");
@@ -829,7 +854,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "Unv", email: uniqueEmail(), password: "secret123" },
+            csrf, body: { name: "Unv", email: uniqueEmail(), phone: validPhone(), password: "secret123" },
         });
         eq(r.status, 201, "status");
         eq(r.data.user.emailVerified, false, "should be unverified at signup");
@@ -839,7 +864,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const email = uniqueEmail();
-        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "V", email, password: "secret123" } });
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "V", email, phone: validPhone(), password: "secret123" } });
         const raw = "tok_" + crypto.randomBytes(16).toString("hex");
         await setVerifyToken(email, raw);
         const vcsrf = await csrfFor(jar);
@@ -859,7 +884,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const email = uniqueEmail();
-        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "E", email, password: "secret123" } });
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "E", email, phone: validPhone(), password: "secret123" } });
         const raw = "tok_" + crypto.randomBytes(16).toString("hex");
         await setVerifyToken(email, raw, -1000); // already expired
         const vcsrf = await csrfFor(jar);
@@ -883,18 +908,18 @@ async function run() {
 
     console.log("\n── Soft gate (email verification) ──");
 
-    await test("unverified client CANNOT create a booking → 403 EMAIL_NOT_VERIFIED", async () => {
+    await test("unverified client CAN create a booking → 201 (gate moved to payment)", async () => {
         const client = await registerClient(undefined, { verified: false });
         const csrf = await csrfFor(client);
         const r = await req(client, "POST", "/api/bookings", {
             csrf,
             body: {
-                occasion: "party", guestCount: 10, eventDate: futureDate(),
-                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }],
+                occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }],
             },
         });
-        eq(r.status, 403, "status");
-        eq(r.data.code, "EMAIL_NOT_VERIFIED", "error code surfaced for the frontend");
+        eq(r.status, 201, "unverified users can now configure/save a booking; payment is what's gated");
     });
 
     await test("unverified client CANNOT start a payment order → 403", async () => {
@@ -919,7 +944,7 @@ async function run() {
         const jar = new Jar();
         const csrf = await csrfFor(jar);
         const r = await req(jar, "POST", "/api/auth/register", {
-            csrf, body: { name: "R", email: uniqueEmail(), password: "secret123" },
+            csrf, body: { name: "R", email: uniqueEmail(), phone: validPhone(), password: "secret123" },
         });
         const c = r.setCookies.find((x) => x.startsWith("refreshToken="));
         assert(c, "no refreshToken cookie set");
@@ -990,7 +1015,8 @@ async function run() {
         });
         eq(r.status, 200, "webhook acknowledged");
         const got = await req(client, "GET", `/api/bookings/${id}`);
-        eq(got.data.booking.status, "paid", "booking flipped to paid by webhook");
+        eq(got.data.booking.status, "paid", "booking flipped to paid by webhook (advance)");
+        eq(got.data.booking.paymentStatus, "advance_paid", "paymentStatus advance_paid after advance webhook");
     });
 
     console.log("\n── Artist profile ──");
@@ -1323,6 +1349,136 @@ async function run() {
         await adminPatch(admin, `/api/admin/bookings/${id}/status`, { status: "paid" });
         const r = await applyPromo(client, id, code);
         eq(r.status, 409, "status");
+    });
+
+    console.log("\n── Phone & booking-time validation (new) ──");
+
+    await test("register without phone → 400", async () => {
+        const jar = new Jar(); const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "NoPhone", email: uniqueEmail(), password: "secret123" },
+        });
+        eq(r.status, 400, "phone now required at signup");
+    });
+
+    await test("register with invalid phone → 400", async () => {
+        const jar = new Jar(); const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/register", {
+            csrf, body: { name: "BadPhone", email: uniqueEmail(), phone: "12345", password: "secret123" },
+        });
+        eq(r.status, 400, "invalid phone rejected");
+    });
+
+    await test("booking without phone → 400", async () => {
+        const client = await registerClient(); const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, eventDate: futureDate(), startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
+        });
+        eq(r.status, 400, "phone required on booking");
+    });
+
+    await test("booking without start/end times → 400", async () => {
+        const client = await registerClient(); const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
+        });
+        eq(r.status, 400, "start/end time required");
+    });
+
+    await test("booking with endTime <= startTime → 400", async () => {
+        const client = await registerClient(); const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "14:00", endTime: "10:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] },
+        });
+        eq(r.status, 400, "end must be after start");
+    });
+
+    await test("booking a 'coming soon' service → 400", async () => {
+        const client = await registerClient();
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "mehndi", packageId: "upto_5" }] },
+        });
+        eq(r.status, 400, "coming-soon service is not bookable");
+    });
+
+    console.log("\n── Email code verification (new) ──");
+
+    await test("verify-email-code with the right code → 200 + verified", async () => {
+        const u = await registerUser(undefined, { verified: false }); // unverified, logged in
+        await setVerifyCode(u.email, "123456");
+        const csrf = await csrfFor(u.jar);
+        const r = await req(u.jar, "POST", "/api/auth/verify-email-code", { csrf, body: { code: "123456" } });
+        eq(r.status, 200, "status");
+        eq(r.data.user.emailVerified, true, "verified via in-page code");
+    });
+
+    await test("verify-email-code with a wrong code → 400", async () => {
+        const u = await registerUser(undefined, { verified: false });
+        await setVerifyCode(u.email, "654321");
+        const csrf = await csrfFor(u.jar);
+        const r = await req(u.jar, "POST", "/api/auth/verify-email-code", { csrf, body: { code: "000000" } });
+        eq(r.status, 400, "wrong code rejected");
+    });
+
+    await test("verify-email-code without auth → 401", async () => {
+        const jar = new Jar(); const csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/auth/verify-email-code", { csrf, body: { code: "123456" } });
+        eq(r.status, 401, "requires a logged-in session");
+    });
+
+    console.log("\n── First-booking welcome discount (new) ──");
+
+    await test("a client's FIRST booking gets 10% off", async () => {
+        // register verified but DON'T consume the offer (bypass markVerified)
+        const jar = new Jar();
+        let csrf = await csrfFor(jar);
+        const email = uniqueEmail();
+        await req(jar, "POST", "/api/auth/register", { csrf, body: { name: "FB", email, phone: validPhone(), password: "secret123" } });
+        await db(); await User.updateOne({ email }, { $set: { emailVerified: true } });
+        csrf = await csrfFor(jar);
+        const r = await req(jar, "POST", "/api/bookings", {
+            csrf, body: { occasion: "party", guestCount: 10, phone: validPhone(), eventDate: futureDate(),
+                startTime: "10:00", endTime: "14:00",
+                location: { address: "x" }, items: [{ service: "caricature", packageId: "mini_2h" }] }, // 2500
+        });
+        eq(r.status, 201, "status");
+        eq(r.data.booking.firstBookingDiscount, 250, "10% welcome discount");
+        eq(r.data.booking.totalPrice, 2250, "payable = 2500 − 250");
+    });
+
+    console.log("\n── Double-booking guard (new) ──");
+
+    await test("assigning an artist already booked that day → 409", async () => {
+        const admin = await registerAdmin();
+        const artist = await approvedArtist(admin);
+        const date = futureDate();
+
+        const id1 = await makeBooking(await registerClient(), { eventDate: date });
+        const id2 = await makeBooking(await registerClient(), { eventDate: date });
+
+        await adminPatch(admin, `/api/admin/bookings/${id1}/status`, { status: "paid" });
+        eq((await adminPatch(admin, `/api/admin/bookings/${id1}/assign`, { artistIds: [artist.user.id] })).status, 200, "first assign ok");
+
+        await adminPatch(admin, `/api/admin/bookings/${id2}/status`, { status: "paid" });
+        const r = await adminPatch(admin, `/api/admin/bookings/${id2}/assign`, { artistIds: [artist.user.id] });
+        eq(r.status, 409, "same artist, same date → blocked");
+    });
+
+    console.log("\n── Advance/balance payment (new) ──");
+
+    await test("balance order before the event is completed → 409 (or 503 if payments off)", async () => {
+        const client = await registerClient();
+        const id = await makeBooking(client);
+        const csrf = await csrfFor(client);
+        const r = await req(client, "POST", "/api/payments/order", { csrf, body: { bookingId: id, phase: "balance" } });
+        assert([409, 503].includes(r.status), `expected 409 (guard) or 503 (payments off), got ${r.status}`);
     });
 
     // ---------- verdict ----------

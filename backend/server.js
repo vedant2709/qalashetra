@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { captureError } from "./src/config/sentry.js"; // init Sentry early (no-op without DSN)
 import mongoose from "mongoose";
 import app from "./src/app.js";
 import connectDB from "./src/config/db.js";
@@ -32,10 +33,12 @@ const startServer = async () => {
     // --- Last-resort safety nets: log, then exit so we don't run broken ---
     process.on("unhandledRejection", (reason) => {
         console.error("❌ Unhandled Promise Rejection:", reason);
+        captureError(reason instanceof Error ? reason : new Error(String(reason)));
         server.close(() => process.exit(1));
     });
     process.on("uncaughtException", (err) => {
         console.error("❌ Uncaught Exception:", err);
+        captureError(err);
         process.exit(1); // state is unknown — safest to restart
     });
 };

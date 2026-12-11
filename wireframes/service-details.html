@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Service Details — Wireframe</title>
+<style>
+  :root {
+    --page: #ebebe8;
+    --frame: #ffffff;
+    --line: #bdbdba;
+    --line-strong: #8f8f8c;
+    --fill: #f2f2f0;
+    --fill-2: #e7e7e4;
+    --ink: #3b3b39;
+    --ink-soft: #7a7a77;
+    --note: #4d6b82;
+    --note-bg: #eef4f8;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    padding: 28px 16px 64px;
+  }
+  .wrap { max-width: 840px; margin: 0 auto; }
+
+  /* legend */
+  .legend {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--note-bg); border: 1px solid #cfe0ea; border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 20px; color: var(--note); font-size: 13px;
+  }
+  .legend b { color: #33505f; }
+
+  /* the device/page frame */
+  .frame {
+    background: var(--frame);
+    border: 2px solid var(--line-strong);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  /* generic section block */
+  .sec { border-bottom: 2px dashed var(--line); padding: 20px; }
+  .sec:last-child { border-bottom: none; }
+
+  .seclabel {
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink-soft); font-weight: 700; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .seclabel .n {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--ink);
+    color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; letter-spacing: 0;
+  }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 2px solid var(--line); }
+  .box { border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--fill);
+         display: flex; align-items: center; justify-content: center; color: var(--ink-soft); font-size: 13px; }
+  .logo { width: 84px; height: 30px; }
+  .nav { flex: 1; height: 30px; }
+  .login { width: 72px; height: 30px; }
+  .pill { border-radius: 999px; }
+
+  /* image placeholder with cross */
+  .img {
+    position: relative; background: var(--fill);
+    border: 1.5px solid var(--line-strong); border-radius: 10px;
+    background-image:
+      linear-gradient(to top right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)),
+      linear-gradient(to top left,  transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .img span {
+    position: relative; background: var(--frame); padding: 4px 10px; border-radius: 6px;
+    color: var(--ink-soft); font-size: 12px; border: 1px dashed var(--line-strong);
+  }
+
+  /* breadcrumb */
+  .crumb { font-size: 13px; color: var(--ink-soft); padding: 12px 20px 0; }
+
+  /* gallery */
+  .gallery { position: relative; }
+  .gallery .main { height: 230px; }
+  .gallery .arrows { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; pointer-events: none; }
+  .arrow { width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 1.5px solid var(--line-strong);
+           display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 18px; }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .dot.on { width: 22px; border-radius: 999px; background: var(--ink); }
+  .thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+  .thumbs .img { height: 56px; }
+  .thumbs .img span { font-size: 10px; padding: 2px 6px; }
+
+  /* text lines */
+  .h { height: 26px; width: 55%; background: var(--fill-2); border-radius: 6px; margin-bottom: 10px; }
+  .h.lg { height: 30px; width: 60%; }
+  .line { height: 11px; background: var(--fill-2); border-radius: 5px; margin-bottom: 8px; }
+  .line.w90 { width: 90%; } .line.w80 { width: 80%; } .line.w70 { width: 70%; } .line.w60 { width: 60%; } .line.w40 { width: 40%; }
+
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .tag { height: 26px; padding: 0 12px; }
+
+  .cta { height: 48px; width: 220px; background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+  .cta.ghost { background: var(--fill); color: var(--ink); border-color: var(--line-strong); }
+
+  /* how it works */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .step { border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 14px; background: var(--fill); }
+  .step .num { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff;
+               display: flex; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 10px; }
+  .step .ico { width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line-strong);
+               display:flex;align-items:center;justify-content:center;color:var(--ink-soft);font-size:11px; float: right; margin-top: -40px; }
+
+  /* packages */
+  .pkgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .pkg { border: 1.5px solid var(--line-strong); border-radius: 12px; padding: 16px; background: var(--frame); position: relative; }
+  .pkg.pop { border: 2px solid var(--ink); box-shadow: 0 6px 0 -2px var(--fill-2); }
+  .pkg .badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+                background: var(--ink); color: #fff; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+                padding: 4px 10px; border-radius: 999px; font-weight: 700; }
+  .pkg .pname { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .pkg .price { font-size: 24px; font-weight: 800; margin: 6px 0 2px; }
+  .pkg .per { font-size: 11px; color: var(--ink-soft); margin-bottom: 12px; }
+  .incl { list-style: none; padding: 0; margin: 0 0 14px; }
+  .incl li { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink); margin-bottom: 8px; }
+  .incl .ck { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--ink-soft);
+              display:flex;align-items:center;justify-content:center;font-size:10px; flex: none; }
+  .incl .txt { height: 10px; background: var(--fill-2); border-radius: 5px; flex: 1; }
+  .pkg .select { height: 40px; width: 100%; border-radius: 999px; }
+  .pkg.pop .select { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+
+  /* sticky note style annotations */
+  .note {
+    background: var(--note-bg); border: 1px dashed #9fc0d4; color: var(--note);
+    font-size: 12px; border-radius: 8px; padding: 8px 10px; margin-top: 12px;
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .note::before { content: "✎"; }
+
+  /* sticky bar */
+  .sticky { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            background: var(--fill); }
+  .sticky .price-min { font-size: 13px; color: var(--ink-soft); }
+  .sticky .price-min b { color: var(--ink); font-size: 18px; }
+
+  /* footer */
+  .foot { background: var(--fill-2); }
+  .footgrid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; }
+  .subfoot { background: var(--ink); color: #cfcfcc; font-size: 12px; padding: 12px 20px;
+             display: flex; justify-content: space-between; }
+
+  @media (max-width: 640px) {
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .pkgs { grid-template-columns: 1fr; }
+    .thumbs { grid-template-columns: repeat(4, 1fr); }
+    .footgrid { grid-template-columns: 1fr 1fr; }
+    .cta { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="legend">
+    <span>ℹ️</span>
+    <div><b>Low-fidelity wireframe — Service Details page.</b> Boxes with an ✕ are images, grey bars are text/headings.
+    This shows section order &amp; layout only — colors, fonts and real images come at implementation. Annotations in blue (✎) are behaviour notes. Review &amp; tell me what to change.</div>
+  </div>
+
+  <div class="frame">
+
+    <!-- Top bar (same chrome as landing) -->
+    <div class="topbar">
+      <div class="box logo">Logo</div>
+      <div class="box nav">Nav Links</div>
+      <div class="box login pill">Login</div>
+    </div>
+
+    <!-- Breadcrumb -->
+    <div class="crumb">← Back to Services &nbsp;/&nbsp; <b>Caricature</b></div>
+
+    <!-- 1. Work gallery slider -->
+    <div class="sec">
+      <div class="seclabel"><span class="n">1</span> Hero — Our Artists' Actual Work (image slider)</div>
+      <div class="gallery">
+        <div class="img main"><span>Artist work photo — slide 1</span></div>
+        <div class="arrows">
+          <div class="arrow">‹</div>
+          <div class="arrow">›</div>
+        </div>
+        <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="thumbs">
+          <div class="img"><span>1</span></div>
+          <div class="img"><span>2</span></div>
+          <div class="img"><span>3</span></div>
+          <div class="img"><span>4</span></div>
+          <div class="img"><span>5</span></div>
+        </div>
+      </div>
+      <div class="note">Real photos/clips of work our artists have done for this service. Swipeable slider + tappable thumbnails.</div>
+    </div>
+
+    <!-- 2. Service short description -->
+    <div class="sec">
+      <div class="seclabel"><span class="n">2</span> Service title + short description</div>
+      <div class="h lg"></div>
+      <div class="line w90"></div>
+      <div class="line w80"></div>
+      <div class="line w60"></div>
+      <div class="tags">
+        <div class="box tag pill">⏱ Duration</div>
+        <div class="box tag pill">👥 Guests</div>
+        <div class="box tag pill">🎨 Live on-site</div>
+      </div>
+      <div class="box cta pill">Book Now →</div>
+      <div class="note">Short 2–3 line pitch of the service. Tags = quick facts. Primary CTA repeated here.</div>
+    </div>
+
+    <!-- 3. How it works -->
+    <div class="sec">
+      <div class="seclabel"><span class="n">3</span> How It Works</div>
+      <div class="h"></div>
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div><div class="ico">ico</div>
+          <div class="line w80"></div><div class="line w60"></div>
+        </div>
+        <div class="step">
+          <div class="num">2</div><div class="ico">ico</div>
+          <div class="line w80"></div><div class="line w60"></div>
+        </div>
+        <div class="step">
+          <div class="num">3</div><div class="ico">ico</div>
+          <div class="line w80"></div><div class="line w60"></div>
+        </div>
+        <div class="step">
+          <div class="num">4</div><div class="ico">ico</div>
+          <div class="line w80"></div><div class="line w60"></div>
+        </div>
+      </div>
+      <div class="note">Suggested steps: 1) Pick a package  2) Share event date &amp; details  3) Pay advance to lock the slot  4) Artist arrives &amp; creates live. (Tell me the exact steps.)</div>
+    </div>
+
+    <!-- 4. Packages -->
+    <div class="sec">
+      <div class="seclabel"><span class="n">4</span> Packages / Pricing</div>
+      <div class="h"></div>
+
+      <div class="pkgs">
+        <!-- Basic -->
+        <div class="pkg">
+          <div class="pname">Basic</div>
+          <div class="price">₹—</div>
+          <div class="per">per event / X hrs</div>
+          <ul class="incl">
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+          </ul>
+          <div class="box select pill">Select</div>
+        </div>
+
+        <!-- Standard (popular) -->
+        <div class="pkg pop">
+          <div class="badge">Most popular</div>
+          <div class="pname">Standard</div>
+          <div class="price">₹—</div>
+          <div class="per">per event / X hrs</div>
+          <ul class="incl">
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+          </ul>
+          <div class="box select pill">Select</div>
+        </div>
+
+        <!-- Premium -->
+        <div class="pkg">
+          <div class="pname">Premium</div>
+          <div class="price">₹—</div>
+          <div class="per">per event / X hrs</div>
+          <ul class="incl">
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+            <li><span class="ck">✓</span><span class="txt"></span></li>
+          </ul>
+          <div class="box select pill">Select</div>
+        </div>
+      </div>
+      <div class="note">Each card: name · price · duration/guests · inclusions checklist · Select button. Selecting a package carries it into the booking flow. Middle card highlighted.</div>
+    </div>
+
+    <!-- Optional: sticky book bar -->
+    <div class="sec sticky">
+      <div class="price-min">Starting at <b>₹—</b></div>
+      <div class="box cta pill" style="width:200px;">Book this service →</div>
+    </div>
+    <div style="padding: 0 20px 18px;"><div class="note">Optional: sticky bottom bar on mobile that stays visible while scrolling. Could also add FAQ / Testimonials below — say the word.</div></div>
+
+    <!-- Footer -->
+    <div class="sec foot">
+      <div class="seclabel">Footer</div>
+      <div class="footgrid">
+        <div><div class="line w70"></div><div class="line w90"></div><div class="line w80"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+      </div>
+    </div>
+    <div class="subfoot"><span>© Qalashetra — sub footer</span><span>Privacy · Terms</span></div>
+
+  </div>
+</div>
+
+</body>
+</html>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { api } from "../api";
+import PageLoader from "../components/PageLoader";
 
 export default function ArtistHome() {
   const { user, logout } = useAuth();
@@ -110,7 +111,7 @@ export default function ArtistHome() {
         {msg && <div className="text-body-sm text-on-secondary bg-secondary rounded-xl px-3 py-2">{msg}</div>}
 
         {!catalog ? (
-          <div className="text-on-surface-variant">Loading…</div>
+          <PageLoader fullscreen={false} />
         ) : (
           <>
             {/* Profile */}

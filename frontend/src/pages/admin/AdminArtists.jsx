@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
+import PageLoader from "../../components/PageLoader";
 
 const APPROVAL = {
   draft: "bg-surface-variant text-on-surface-variant",
@@ -66,7 +67,7 @@ export default function AdminArtists() {
       {error && <div className="text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>}
 
       {!artists ? (
-        <div className="text-on-surface-variant">Loading…</div>
+        <PageLoader fullscreen={false} />
       ) : artists.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
           No “{filter}” artists.

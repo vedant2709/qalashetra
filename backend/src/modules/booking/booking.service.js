@@ -21,7 +21,7 @@ const notifyTeamOfLead = async (booking, client) => {
     const to = process.env.ADMIN_NOTIFY_EMAIL;
     if (to) {
         try {
-            await sendMail({ to, ...adminLeadEmail({ booking, client }) });
+            await sendMail({ to, ...adminLeadEmail({ booking, client }), category: "admin_lead" });
         } catch (err) {
             console.error("✉️  Lead email failed:", err.message);
         }
@@ -56,6 +56,7 @@ export const createBooking = async (client, input) => {
     const builtItems = items.map((sel) => {
         const service = CATALOG[sel.service];
         if (!service) throw httpError(`Unknown service: ${sel.service}`, 400);
+        if (service.comingSoon) throw httpError(`${service.label} isn't available for booking yet`, 400);
 
         const pkg = service.packages[sel.packageId];
         if (!pkg) throw httpError(`Unknown package "${sel.packageId}" for ${sel.service}`, 400);

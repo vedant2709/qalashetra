@@ -20,11 +20,11 @@ const splitTotal = (totalPrice) => {
 };
 
 // Best-effort transactional email — never fail the payment flow on it.
-const emailSafe = async (booking, build) => {
+const emailSafe = async (booking, build, category) => {
     try {
         await booking.populate("client", "name email");
         const mail = build({ name: booking.client?.name, booking });
-        if (booking.client?.email) await sendMail({ to: booking.client.email, ...mail });
+        if (booking.client?.email) await sendMail({ to: booking.client.email, ...mail, category });
     } catch (err) {
         console.error("✉️  Payment email failed:", err.message);
     }
@@ -51,7 +51,7 @@ const markAdvancePaid = async (booking, paymentId) => {
         );
     }
 
-    await emailSafe(booking, advancePaymentEmail);
+    await emailSafe(booking, advancePaymentEmail, "advance_paid");
     return true;
 };
 
@@ -66,7 +66,7 @@ const markBalancePaid = async (booking, paymentId, method = "online") => {
     booking.payment.balance = { ...booking.payment?.balance, paymentId, paidAt: new Date(), method };
     await booking.save();
 
-    await emailSafe(booking, balancePaidEmail);
+    await emailSafe(booking, balancePaidEmail, "fully_paid");
     return true;
 };
 

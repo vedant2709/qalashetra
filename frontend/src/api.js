@@ -133,6 +133,7 @@ export const api = {
     request(`/api/admin/bookings${status ? `?status=${status}` : ""}`),
   adminLeads: () => request("/api/admin/leads"),
   adminEarnings: () => request("/api/admin/earnings"),
+  adminEmailStats: () => request("/api/admin/email-stats"),
   adminArtists: (status) =>
     request(`/api/admin/artists${status ? `?status=${status}` : ""}`),
   setArtistApproval: (id, status) =>

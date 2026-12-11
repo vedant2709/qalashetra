@@ -42,7 +42,7 @@ const setEmailVerifyToken = (user) => {
 const sendVerificationEmail = async (user, rawToken, rawCode) => {
     const verifyUrl = `${process.env.CLIENT_URL}/verify-email?token=${rawToken}`;
     const mail = verificationEmail({ name: user.name, verifyUrl, code: rawCode });
-    await sendMail({ to: user.email, ...mail });
+    await sendMail({ to: user.email, ...mail, category: "verification" });
 };
 
 // Mint an access + refresh token pair. Pushes the hashed refresh token onto the

@@ -1,60 +1,129 @@
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
-const SERVICES = [
+// Each slide/card links to its dedicated Service Details page.
+const serviceLink = (key) => `/services/${key}`;
+
+// The brand USP carried on every hero slide.
+const USP = "Led by trained art practitioners with a Fine Arts base";
+
+// Hero carousel — 3 services for now. Each slide carries: the activity, the USP,
+// and a call to action. Clicking a slide goes to its details page.
+const SLIDES = [
   {
+    key: "caricature",
     name: "Caricature",
-    icon: "draw",
-    badge: "Wedding favorite",
-    badgeClass: "bg-secondary-container text-on-secondary-container",
+    tagline: "Wedding favorite",
     blurb: "Fun, lightning-fast 3-minute personalized guest portraits as cherished keepsakes.",
-    price: "₹4,999",
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuDbMalFzRdtW5U9QB1zzzuLGpVVk83w-AtgpBDu_XLb06FDZbB40JtCrSR3bvwdhFqxCbemWKbvuBcAfmsdSqUdXFh_O-LXVUQXd_kXgWjYawSq1t5QmJK3_ipBgg0QLVuJrq-jgizHnXprELmmYXwv194C6UcGnfBCZVuU5dourJQmeBBe87mL4jwEj1EfAVN8KHvA25PNPjJkVblojzFEkq5gSEx9XYvgJikgHmY",
+    price: "₹7,000",
+    cta: "Book caricature",
+    img: "https://picsum.photos/seed/qala-caricature/1400/900",
   },
   {
-    name: "Mehndi Art",
-    icon: "spa",
-    badge: "Traditional & modern",
-    badgeClass: "bg-surface-container-high text-primary",
-    blurb: "Heritage bridal, Arabic, & chemical-free organic henna styling for all guests.",
-    price: "₹3,499",
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuA0q2zxVHHTnanYe1TqS_RZzyUr2zqACT-egq9wcR5zOb7jVir8XeWCwEgTcHuNl6NBV3VVcoTtdjAB7-VzeU8Oc5n8aOAiYuaOZJtMUIkCc07UPaR9DQgr7uJnaH0YJyrgsJdhfXSbUMf79goD6_p1sDTxGWXSKLq-tOEkJY6zpaLM85_gKDxWarfIq3BQchJ9G0J4APl-5udXqQeU7LWXzxLz70zUgyw5Z0QntGk",
+    key: "doodle",
+    name: "Doodle Station",
+    tagline: "Live & playful",
+    blurb: "Spontaneous collaborative doodle walls and canvases that capture your event's energy.",
+    price: "₹9,000",
+    cta: "Book doodle station",
+    img: "https://picsum.photos/seed/qala-doodle/1400/900",
   },
   {
-    name: "Nail Glam Bar",
-    icon: "brush",
-    badge: "Sangeet favorite",
-    badgeClass: "bg-secondary-container text-on-secondary-container",
-    blurb: "Express pop-up gel manicure bars, press-ons, glitter chrome, & quick extensions.",
-    price: "₹2,999",
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuAGnrlhONDQ37fJPEInQ79Qkr8Z4xHRK8nzXIwqpLKoZBKu9jrDpJWr4FK5LM4kc0JslsYu1MpDJQloUNEoCwpYOd3uCWel-CGW-rKjbAdqECfatyqdcb7vG5YPXBaOQ0ME08p-CSpOegtIovwz_GXgJxL0dwo5xzASzXg_sUmgGlXu_LzJYwqyCUEp8Kf3KkXLosFRjmwfICgzi9RxHtJlDIKjkVngh4f1CCUguQo",
-  },
-  {
-    name: "Live Painting",
-    icon: "palette",
-    badge: "Exclusive centerpiece",
-    badgeClass: "bg-tertiary-fixed text-primary",
+    key: "weddingpainting",
+    name: "Wedding Painting",
+    tagline: "Exclusive centerpiece",
     blurb: "Commemorate your sacred vows or cocktail gala live on stretched canvas.",
-    price: "₹14,999",
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuBu4j1ZfApFp_TjUef4jIWztD6sa82r4OdM9-0g24igNxPClznPyf-S-VORfzxfH5oLoRVFRPmXJ3c-FiZUGXIZw8s4afBxI2-cOOl0qcoaEh3h6IyMNfBR1w-ZjbKIIeDx2yxLpvgbQF9cPbaYDUyWlRSYfb8o4SOk5q7s-1Gf4yuiKSZTpbwkp0hsh3rgf0ZVsopmAR2tKQhRLaS4Rmw_G4UA0DQioX73UceeVak",
+    price: "₹24,000",
+    cta: "Book wedding painting",
+    img: "https://picsum.photos/seed/qala-wedding/1400/900",
   },
 ];
 
-const GUARANTEES = [
+// "Services we provided till now" stats bar.
+const STATS = [
+  { value: "50k+", label: "Smiles delivered" },
+  { value: "30+", label: "Events done" },
+  { value: "10+", label: "Collaborations" },
+];
+
+// Services section — 2×2 grid.
+const SERVICE_CARDS = [
   {
-    icon: "verified",
-    title: "Rigorous Vetting",
-    text: "Multi-stage portfolio cross-checking, hygiene safety protocol verification, and in-person artistry speed auditions before onboarding.",
+    key: "caricature",
+    name: "Caricature",
+    blurb: "Lightning-fast personalized guest portraits drawn live at your venue.",
+    img: "https://picsum.photos/seed/qala-card-caricature/800/600",
   },
   {
-    icon: "acute",
-    title: "Punctuality & Standby",
-    text: "Our 60-minute early setup pledge backed by live concierge dispatchers and city standby replacement artists on emergency call.",
+    key: "doodle",
+    name: "Doodle Station",
+    blurb: "Collaborative doodle walls and canvases bursting with colour and personality.",
+    img: "https://picsum.photos/seed/qala-card-doodle/800/600",
   },
   {
-    icon: "sentiment_very_satisfied",
-    title: "100% Delight or Refund",
-    text: "Escrow protection holds artist fees safely until 24 hours post-celebration, ensuring full alignment with your expectations.",
+    key: "weddingpainting",
+    name: "Wedding Painting",
+    blurb: "A timeless canvas painted live as your celebration unfolds.",
+    img: "https://picsum.photos/seed/qala-card-wedding/800/600",
+  },
+  {
+    name: "Up Coming Services",
+    blurb: "Mehndi, nail glam bars, live calligraphy and more — joining the collective soon.",
+    img: "https://picsum.photos/seed/qala-card-upcoming/800/600",
+    comingSoon: true,
+  },
+];
+
+const TESTIMONIALS = [
+  {
+    name: "Ananya & Rohit",
+    role: "Wedding, Jaipur",
+    quote:
+      "The caricature artist was the highlight of our sangeet — guests queued all night and everyone left with a keepsake. Flawless from booking to setup.",
+    img: "https://picsum.photos/seed/qala-person-1/120/120",
+  },
+  {
+    name: "Priya Nair",
+    role: "Corporate Gala, Bengaluru",
+    quote:
+      "Booked a live painting station in minutes. The artist arrived early, was wonderfully professional, and the finished canvas now hangs in our office.",
+    img: "https://picsum.photos/seed/qala-person-2/120/120",
+  },
+  {
+    name: "Karan Mehta",
+    role: "Birthday, Mumbai",
+    quote:
+      "Transparent pricing, verified artists, zero stress. Qalashetra made the whole celebration feel effortless and genuinely special.",
+    img: "https://picsum.photos/seed/qala-person-3/120/120",
+  },
+];
+
+// About Us — the team. Swap `img` with real square/portrait headshots (4:5 works best).
+const TEAM = [
+  {
+    name: "Aarav Sharma",
+    role: "Founder & Lead Artist",
+    bio: "Fine Arts graduate with 10+ years painting live at weddings and galas across India.",
+    img: "https://picsum.photos/seed/qala-team-1/500/640",
+    instagram: "#",
+    linkedin: "#",
+  },
+  {
+    name: "Meera Iyer",
+    role: "Creative Director",
+    bio: "Shapes every on-stage experience and mentors the collective's caricature and doodle artists.",
+    img: "https://picsum.photos/seed/qala-team-2/500/640",
+    instagram: "#",
+    linkedin: "#",
+  },
+  {
+    name: "Dev Kapoor",
+    role: "Events & Partnerships Lead",
+    bio: "Runs logistics, vetting, and artist dispatch so every booking arrives flawless and on time.",
+    img: "https://picsum.photos/seed/qala-team-3/500/640",
+    instagram: "#",
+    linkedin: "#",
   },
 ];
 
@@ -63,24 +132,62 @@ export default function Landing() {
   // Where the account link/avatar should go: logged-out → login, else their area
   const account = user ? (user.role === "admin" ? "/admin" : "/bookings") : "/login";
 
+  // ---- Hero carousel (infinite loop via cloned edge slides) ----
+  // Track layout: [cloneOfLast, ...real slides, cloneOfFirst].
+  // index 0 = clone of last, 1..n = real, n+1 = clone of first.
+  const n = SLIDES.length;
+  const EXT = [SLIDES[n - 1], ...SLIDES, SLIDES[0]];
+  const [index, setIndex] = useState(1);
+  const [anim, setAnim] = useState(true);
+  const active = (((index - 1) % n) + n) % n; // which real slide the dots highlight
+
+  const next = useCallback(() => { setAnim(true); setIndex((i) => i + 1); }, []);
+  const prev = useCallback(() => { setAnim(true); setIndex((i) => i - 1); }, []);
+  const goTo = useCallback((i) => { setAnim(true); setIndex(i + 1); }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => { setAnim(true); setIndex((i) => i + 1); }, 5000);
+    return () => clearInterval(t);
+  }, []);
+
+  // When the track lands on a clone, snap (animation off) to the matching real
+  // slide. Guard against child hover/scale transitions bubbling up here, and
+  // clamp with >=/<= so the index can never run away into empty space.
+  const handleEnd = (e) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
+    if (index >= n + 1) {
+      setAnim(false);
+      setIndex(1);
+    } else if (index <= 0) {
+      setAnim(false);
+      setIndex(n);
+    }
+  };
+
+  // Re-enable the transition on the next frame after a silent snap.
+  useEffect(() => {
+    if (anim) return;
+    const id = requestAnimationFrame(() => setAnim(true));
+    return () => cancelAnimationFrame(id);
+  }, [anim]);
+
   return (
     <div className="bg-surface text-on-surface min-h-screen">
-      {/* Header */}
+      {/* Header: Logo | Nav Links | Login */}
       <header className="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(10,41,71,0.04)]">
-        <div className="h-20 max-w-7xl mx-auto px-margin md:px-margin-lg flex items-center justify-between">
+        <div className="h-20 max-w-7xl mx-auto px-margin md:px-margin-lg flex items-center justify-between gap-space-md">
           <span className="font-headline-sm text-headline-sm text-primary tracking-tight">Qalashetra</span>
           <nav className="hidden lg:flex items-center gap-space-lg">
-            <a className="text-primary font-bold" href="#">Artists</a>
-            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#">Services</a>
-            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#">How It Works</a>
-            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#">Our Guarantee</a>
+            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#services">Services</a>
+            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#testimonials">Testimonials</a>
+            <a className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" href="#about">About Us</a>
           </nav>
           <div className="flex items-center gap-space-md">
             <Link className="hidden sm:inline-block font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to={account}>
               {user ? (user.role === "admin" ? "Admin" : "My Bookings") : "Login"}
             </Link>
-            <Link className="h-12 px-space-lg rounded-full bg-secondary text-on-secondary font-label-md text-label-md flex items-center justify-center shadow-[0_4px_20px_-2px_rgba(10,41,71,0.06)] hover:brightness-95 transition-all" to="/book">Book an artist</Link>
-            <Link to={account} title={user?.name || "Account"} className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+            <Link className="hidden sm:flex h-12 px-space-lg rounded-full bg-secondary text-on-secondary font-label-md text-label-md items-center justify-center shadow-[0_4px_20px_-2px_rgba(10,41,71,0.06)] hover:brightness-95 transition-all" to="/services">Book an artist</Link>
+            <Link to={account} title={user?.name || "Account"} className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
               <span className="material-symbols-outlined text-on-primary text-[18px]">person</span>
             </Link>
           </div>
@@ -89,178 +196,259 @@ export default function Landing() {
 
       <main className="w-full pt-20 bg-surface">
         <div className="flex flex-col w-full">
-          {/* Decorative divider */}
-          <div className="w-full flex items-center justify-center py-6 px-margin md:px-margin-lg">
-            <div className="w-full max-w-4xl flex items-center justify-center opacity-85">
-              <svg className="w-full h-auto text-secondary max-h-16" fill="none" preserveAspectRatio="xMidYMid meet" viewBox="0 0 1000 120">
-                <path d="M 220,70 L 780,70" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" />
-                <path d="M 98,40 C 130,42 155,75 220,70 C 160,78 135,115 105,85 C 130,85 145,72 170,70 C 135,70 120,60 98,40 Z" fill="currentColor" />
-                <path d="M 100,52 C 125,54 148,80 205,71 C 150,78 128,102 112,80 C 130,78 142,72 165,71 C 130,71 118,64 100,52 Z" fill="currentColor" opacity="0.85" />
-                <path d="M 108,66 C 130,68 145,86 195,72 C 150,78 132,92 120,76 C 134,75 144,72 160,71 C 135,71 124,68 108,66 Z" fill="currentColor" opacity="0.7" />
-                <path d="M 902,40 C 870,42 845,75 780,70 C 840,78 865,115 895,85 C 870,85 855,72 830,70 C 865,70 880,60 902,40 Z" fill="currentColor" />
-                <path d="M 900,52 C 875,54 852,80 795,71 C 850,78 872,102 888,80 C 870,78 858,72 835,71 C 870,71 882,64 900,52 Z" fill="currentColor" opacity="0.85" />
-                <path d="M 892,66 C 870,68 855,86 805,72 C 850,78 868,92 880,76 C 866,75 856,72 840,71 C 865,71 876,68 892,66 Z" fill="currentColor" opacity="0.7" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Hero */}
-          <section className="relative w-full overflow-hidden min-h-[580px] md:min-h-[640px] flex items-center justify-center py-20 px-margin md:px-margin-lg">
-            <img
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuARxONfjdcxSXseiTYWIjIDj6kTHRorNJ7E_ddBAQs7cWpTOS9pxB_8fRHFCHtqnsDvoyYKrN5Ce7P2CgTx8XGwLi4jLqs-bHR8MLvUQLBg4aXaNj5PRCT6F_5SQjFAVc8VgPabR2NpoUGbn4Mlms_l_yVswDTOjvcYLo0jY75bvmcW5KIaom-Bgmyqo2S0OmJieW2n21tx5igvEe3JJuMZywoDnvYcaa5Ce21q6g4"
-              alt="Elegant Indian celebration with live artists performing"
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-primary/80 to-primary/60 md:to-primary/40 backdrop-blur-[1px]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-primary via-transparent to-primary/50" />
-
-            <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center text-center gap-space-md py-6">
-              <div className="inline-flex items-center gap-space-xs px-4 py-1.5 rounded-full bg-surface-container-high/20 border border-surface/30 backdrop-blur-md text-surface shadow-sm">
-                <span className="material-symbols-outlined text-[16px] text-secondary-fixed">auto_awesome</span>
-                <span className="font-label-md text-label-md tracking-wide text-surface">India's Premier Event Artist Collective</span>
-              </div>
-
-              <h1 className="font-headline-xl text-headline-xl text-surface leading-tight md:text-[56px] md:leading-[64px] tracking-tight font-bold max-w-3xl drop-shadow-md">
-                Artists for your celebration — booked in minutes
-              </h1>
-
-              <p className="font-body-lg text-body-lg max-w-2xl leading-relaxed text-surface/90">
-                Handpicked live caricature artists, intricate mehndi designers, certified nail stylists, live event
-                painters, and bespoke tattoo masters curated for weddings, luxury galas, and milestones.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-space-md pt-2">
-                <Link to="/book" className="h-14 px-8 rounded-full bg-secondary text-on-secondary font-label-lg text-label-lg flex items-center justify-center gap-2 shadow-[0_12px_24px_-6px_rgba(128,85,51,0.5)] hover:brightness-95 transition-all transform hover:-translate-y-0.5">
-                  <span>Book an artist</span>
-                  <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-                </Link>
-                <a href="#" className="h-14 px-7 rounded-full bg-surface-container-lowest/20 backdrop-blur-md border border-surface/30 text-surface font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-surface-container-lowest/30 transition-all">
-                  <span className="material-symbols-outlined text-secondary-fixed text-[22px]">play_circle</span>
-                  <span>Explore artists</span>
-                </a>
-              </div>
-
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-space-sm">
-                {[
-                  ["verified", "Verified artists"],
-                  ["currency_rupee", "Fixed transparent pricing"],
-                  ["workspace_premium", "Arrival guarantee"],
-                ].map(([icon, label]) => (
-                  <div key={label} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-lowest/15 backdrop-blur-md border border-surface/20 text-surface font-label-md text-label-md shadow-sm">
-                    <span className="material-symbols-outlined text-secondary-fixed text-[18px]">{icon}</span>
-                    <span>{label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Popular services */}
-          <section className="w-full bg-surface-container-low/60 py-20">
-            <div className="max-w-7xl mx-auto px-margin md:px-margin-lg">
-              <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-space-md">
-                <div className="flex flex-col gap-space-xs">
-                  <div className="inline-flex items-center gap-2">
-                    <span className="w-6 h-0.5 bg-secondary rounded-full" />
-                    <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">Curated Specialties</span>
-                  </div>
-                  <h2 className="font-headline-lg text-headline-lg text-primary tracking-tight">Popular Live Event Services</h2>
-                  <p className="font-body-md text-body-md text-on-surface-variant max-w-xl">
-                    Choose authentic tactile art experiences crafted live at your venue with zero logistical friction.
-                  </p>
-                </div>
-                <a href="#" className="inline-flex items-center gap-2 font-label-md text-label-md text-secondary hover:text-primary transition-colors group">
-                  <span>View all 12 disciplines</span>
-                  <span className="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
-                </a>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
-                {SERVICES.map((s) => (
-                  <div key={s.name} className="group bg-surface-container-lowest rounded-2xl p-6 shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] hover:shadow-[0_16px_36px_-6px_rgba(10,41,71,0.12)] transition-all flex flex-col justify-between hover:-translate-y-1">
-                    <div>
-                      <div className="relative h-44 rounded-xl overflow-hidden mb-5 bg-surface-container">
-                        <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt={s.name} src={s.img} />
-                        <span className={`absolute top-3 left-3 px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold shadow-sm ${s.badgeClass}`}>
-                          {s.badge}
+          {/* ─── Hero: services slider ─── */}
+          <section className="w-full px-margin md:px-margin-lg pt-6 md:pt-8">
+            <div className="relative max-w-7xl mx-auto rounded-3xl overflow-hidden shadow-[0_16px_48px_-12px_rgba(10,41,71,0.18)] min-h-[460px] md:min-h-[560px]">
+              {/* Slide track */}
+              <div
+                className={`flex h-full will-change-transform ${anim ? "transition-transform duration-[900ms] ease-[cubic-bezier(0.76,0,0.24,1)]" : ""}`}
+                style={{ transform: `translateX(-${index * 100}%)`, minHeight: "inherit" }}
+                onTransitionEnd={handleEnd}
+              >
+                {EXT.map((s, i) => (
+                  <Link
+                    key={i}
+                    to={serviceLink(s.key)}
+                    className="relative w-full shrink-0 flex items-center min-h-[460px] md:min-h-[560px] group"
+                  >
+                    <img src={s.img} alt={s.name} className="absolute inset-0 w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-primary/80 to-primary/40" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-primary/90 via-transparent to-transparent" />
+                    <div className="relative z-10 max-w-2xl px-margin md:px-margin-lg pt-10 pb-24 md:py-12 flex flex-col gap-space-md">
+                      {/* Activity label */}
+                      <span className="inline-flex w-fit items-center gap-space-xs px-4 py-1.5 rounded-full bg-surface-container-high/20 border border-surface/30 backdrop-blur-md text-surface shadow-sm">
+                        <span className="material-symbols-outlined text-[16px] text-secondary-fixed">auto_awesome</span>
+                        <span className="font-label-md text-label-md tracking-wide">{s.tagline}</span>
+                      </span>
+                      {/* Activity */}
+                      <h1 className="font-headline-xl text-headline-xl text-surface tracking-tight font-bold drop-shadow-md">
+                        {s.name}
+                      </h1>
+                      <p className="font-body-lg text-body-lg text-surface/90 max-w-xl leading-relaxed">{s.blurb}</p>
+                      {/* USP */}
+                      <span className="inline-flex w-fit items-center gap-space-xs px-4 py-2 rounded-full bg-secondary-fixed/15 border border-secondary-fixed/40 backdrop-blur-md text-secondary-fixed shadow-sm">
+                        <span className="material-symbols-outlined text-[18px]">school</span>
+                        <span className="font-label-md text-label-md tracking-wide">{USP}</span>
+                      </span>
+                      {/* Call to action */}
+                      <div className="flex items-center gap-space-md pt-2">
+                        <span className="h-14 px-8 rounded-full bg-secondary text-on-secondary font-label-lg text-label-lg flex items-center gap-2 whitespace-nowrap shadow-[0_12px_24px_-6px_rgba(128,85,51,0.5)] group-hover:brightness-95 transition-all">
+                          <span className="sm:hidden">Book Now</span>
+                          <span className="hidden sm:inline">{s.cta}</span>
+                          <span className="material-symbols-outlined text-[20px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                        </span>
+                        <span className="text-surface">
+                          <span className="block font-body-sm text-[11px] uppercase tracking-wider text-surface/70">Starting at</span>
+                          <span className="font-headline-sm text-headline-sm text-surface">{s.price}</span>
                         </span>
                       </div>
-                      <div className="flex items-center justify-between mb-2">
-                        <h3 className="font-headline-sm text-headline-sm text-primary">{s.name}</h3>
-                        <span className="material-symbols-outlined text-secondary text-[24px]">{s.icon}</span>
-                      </div>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mb-6 line-clamp-2">{s.blurb}</p>
                     </div>
-                    <div className="pt-4 flex items-center justify-between bg-surface/50 -mx-6 -mb-6 px-6 py-4 rounded-b-2xl">
-                      <div>
-                        <span className="font-body-sm text-on-surface-variant block text-[11px] uppercase tracking-wider">Starting at</span>
-                        <span className="font-headline-sm text-headline-sm text-primary">{s.price}</span>
-                      </div>
-                      <Link to="/book" className="h-10 px-4 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center hover:bg-secondary transition-colors">Book</Link>
-                    </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
 
-              <div className="mt-10 p-5 rounded-2xl bg-surface-container-highest/60 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="material-symbols-outlined text-secondary text-[24px]">ink_pen</span>
-                  <span className="font-label-md text-label-md text-primary">Looking for Bespoke Tattoo Stations or Live Calligraphy Favors?</span>
+              {/* Controls — clustered bottom-right so they never cover the left content */}
+              <div className="absolute bottom-5 right-4 md:right-6 z-20 flex items-center gap-3">
+                <div className="flex items-center gap-2 mr-1">
+                  {SLIDES.map((s, i) => (
+                    <button
+                      key={s.name}
+                      type="button"
+                      aria-label={`Go to ${s.name}`}
+                      onClick={() => goTo(i)}
+                      className={`h-2 rounded-full transition-all ${i === active ? "w-8 bg-secondary-fixed" : "w-2 bg-surface/60 hover:bg-surface/90"}`}
+                    />
+                  ))}
                 </div>
-                <a href="#" className="font-label-md text-label-md text-secondary hover:text-primary transition-colors flex items-center gap-1 font-semibold">
-                  Explore Custom Stations <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                </a>
+                <button
+                  type="button"
+                  aria-label="Previous service"
+                  onClick={prev}
+                  className="w-10 h-10 rounded-full bg-surface/80 backdrop-blur-md text-primary flex items-center justify-center shadow-md hover:bg-surface transition"
+                >
+                  <span className="material-symbols-outlined text-[22px]">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next service"
+                  onClick={next}
+                  className="w-10 h-10 rounded-full bg-surface/80 backdrop-blur-md text-primary flex items-center justify-center shadow-md hover:bg-surface transition"
+                >
+                  <span className="material-symbols-outlined text-[22px]">chevron_right</span>
+                </button>
               </div>
             </div>
           </section>
 
-          {/* Guarantee */}
-          <section className="w-full max-w-7xl mx-auto px-margin md:px-margin-lg py-16 md:py-24">
-            <div className="relative rounded-3xl bg-surface-container-high/70 p-8 md:p-14 shadow-xl overflow-hidden">
-              <div className="absolute -right-16 -bottom-16 w-80 h-80 rounded-full bg-secondary/10 blur-3xl pointer-events-none" />
-              <div className="flex items-center gap-3 mb-6">
-                <div className="px-4 py-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm uppercase tracking-widest font-semibold flex items-center gap-1.5 shadow-sm">
-                  <span className="material-symbols-outlined text-[16px]">format_image_left</span>
-                  <span>The Qalashetra Promise</span>
-                </div>
-                <span className="h-px flex-1 bg-secondary/20 hidden md:block" />
-              </div>
-              <div className="max-w-3xl mb-12">
-                <h2 className="font-headline-lg text-headline-lg text-primary tracking-tight mb-4">
-                  We audition, verify, and stand behind every single artisan.
-                </h2>
-                <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
-                  Celebrating milestones leaves zero room for compromises or no-shows. Here is our solemn tripartite
-                  guarantee for your private event.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg mb-10">
-                {GUARANTEES.map((g) => (
-                  <div key={g.title} className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex flex-col gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary">
-                      <span className="material-symbols-outlined text-[28px]">{g.icon}</span>
-                    </div>
-                    <h3 className="font-headline-sm text-headline-sm text-primary">{g.title}</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">{g.text}</p>
+          {/* ─── Stats bar ─── */}
+          <section className="w-full px-margin md:px-margin-lg pt-8 md:pt-12">
+            <div className="max-w-7xl mx-auto rounded-2xl bg-surface-container-low/70 shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] px-6 py-6 md:py-8">
+              <p className="text-center font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold mb-5">
+                Services we've provided till now
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant/40">
+                {STATS.map((st) => (
+                  <div key={st.label} className="flex flex-col items-center justify-center gap-1 py-4 sm:py-2 px-4">
+                    <span className="font-headline-xl text-headline-xl text-primary tracking-tight">{st.value}</span>
+                    <span className="font-body-md text-body-md text-on-surface-variant">{st.label}</span>
                   </div>
                 ))}
               </div>
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-secondary/15">
-                <div className="flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
-                  <span className="material-symbols-outlined text-secondary text-[20px]">check_circle</span>
-                  <span>Zero cancellation penalties up to 72 hours before call time.</span>
+            </div>
+          </section>
+
+          {/* ─── Services section (2×2 grid) ─── */}
+          <section id="services" className="texture-grain w-full bg-surface-container-low/60 py-12 md:py-20 mt-8 md:mt-12">
+            <div className="max-w-7xl mx-auto px-margin md:px-margin-lg">
+              <div className="relative flex flex-col items-center text-center gap-space-xs mb-10">
+                <div className="inline-flex items-center gap-2">
+                  <span className="w-6 h-0.5 bg-secondary rounded-full" />
+                  <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">Curated Specialties</span>
+                  <span className="w-6 h-0.5 bg-secondary rounded-full" />
                 </div>
-                <a href="#" className="font-label-lg text-label-lg text-secondary hover:text-primary flex items-center gap-1 font-semibold transition-colors">
-                  <span>Read our full guarantee policy</span>
-                  <span className="material-symbols-outlined text-[20px]">east</span>
-                </a>
+                <h2 className="font-headline-lg text-headline-lg text-primary tracking-tight">Our Services</h2>
+                <Link
+                  to="/services"
+                  className="self-end mt-1 sm:mt-0 sm:self-auto sm:absolute sm:top-0 sm:right-0 inline-flex items-center gap-1 font-label-sm text-label-sm text-secondary hover:text-primary transition-colors group"
+                >
+                  <span>Explore More</span>
+                  <span className="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                </Link>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+                {SERVICE_CARDS.map((s) => {
+                  const CardEl = s.comingSoon ? "div" : Link;
+                  const cardProps = s.comingSoon ? {} : { to: serviceLink(s.key) };
+                  return (
+                  <CardEl
+                    key={s.name}
+                    {...cardProps}
+                    className={`group bg-surface-container-lowest rounded-2xl overflow-hidden shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] flex flex-col sm:flex-row transition-all ${s.comingSoon ? "" : "hover:shadow-[0_16px_36px_-6px_rgba(10,41,71,0.12)] hover:-translate-y-1"}`}
+                  >
+                    <div className="relative sm:w-2/5 h-44 sm:h-auto bg-surface-container overflow-hidden shrink-0">
+                      <img
+                        className={`w-full h-full object-cover transition-transform duration-500 ${s.comingSoon ? "grayscale-[0.4] opacity-80" : "group-hover:scale-105"}`}
+                        alt={s.name}
+                        src={s.img}
+                      />
+                      {s.comingSoon && (
+                        <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-sm">
+                          Coming soon
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-col justify-center gap-space-sm p-6 flex-1">
+                      <h3 className="font-headline-sm text-headline-sm text-primary">{s.name}</h3>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">{s.blurb}</p>
+                      {!s.comingSoon && (
+                        <span className="mt-1 inline-flex items-center gap-1 font-label-md text-label-md text-secondary group-hover:text-primary transition-colors">
+                          View details
+                          <span className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform">chevron_right</span>
+                        </span>
+                      )}
+                    </div>
+                  </CardEl>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* ─── Testimonials ─── */}
+          <section id="testimonials" className="w-full max-w-7xl mx-auto px-margin md:px-margin-lg py-12 md:py-20">
+            <div className="flex flex-col items-center text-center gap-space-xs mb-10">
+              <div className="inline-flex items-center gap-2">
+                <span className="w-6 h-0.5 bg-secondary rounded-full" />
+                <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">Loved by hosts</span>
+                <span className="w-6 h-0.5 bg-secondary rounded-full" />
+              </div>
+              <h2 className="font-headline-lg text-headline-lg text-primary tracking-tight">Testimonials</h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+              {TESTIMONIALS.map((t) => (
+                <figure key={t.name} className="bg-surface-container-lowest rounded-2xl p-6 shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] flex flex-col gap-4">
+                  <span className="material-symbols-outlined text-secondary text-[32px]">format_quote</span>
+                  <blockquote className="font-body-md text-body-md text-on-surface-variant leading-relaxed flex-1">
+                    "{t.quote}"
+                  </blockquote>
+                  <figcaption className="flex items-center gap-3 pt-2 border-t border-outline-variant/30">
+                    <img src={t.img} alt={t.name} className="w-11 h-11 rounded-full object-cover" />
+                    <div className="flex flex-col">
+                      <span className="font-label-lg text-label-lg text-primary">{t.name}</span>
+                      <span className="font-body-sm text-body-sm text-on-surface-variant">{t.role}</span>
+                    </div>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+
+          {/* ─── About Us ─── */}
+          <section id="about" className="w-full max-w-7xl mx-auto px-margin md:px-margin-lg py-12 md:py-20">
+            {/* Intro */}
+            <div className="flex flex-col items-center text-center gap-space-xs mb-12 max-w-3xl mx-auto">
+              <div className="inline-flex items-center gap-2">
+                <span className="w-6 h-0.5 bg-secondary rounded-full" />
+                <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">Who we are</span>
+                <span className="w-6 h-0.5 bg-secondary rounded-full" />
+              </div>
+              <h2 className="font-headline-lg text-headline-lg text-primary tracking-tight">About Us</h2>
+              <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+                Qalashetra is India's premier collective of live event artists — led by trained practitioners with a
+                Fine Arts base who turn celebrations into unforgettable, tactile experiences. Meet the people behind
+                the brushstrokes.
+              </p>
+            </div>
+
+            {/* Team */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg">
+              {TEAM.map((m) => (
+                <div
+                  key={m.name}
+                  className="group bg-surface-container-lowest rounded-2xl overflow-hidden shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] hover:shadow-[0_16px_36px_-6px_rgba(10,41,71,0.12)] hover:-translate-y-1 transition-all flex flex-col"
+                >
+                  <div className="relative aspect-[4/5] bg-surface-container overflow-hidden">
+                    <img
+                      src={m.img}
+                      alt={m.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-primary/50 to-transparent" />
+                  </div>
+                  <div className="p-6 flex flex-col items-center text-center gap-2">
+                    <h3 className="font-headline-sm text-headline-sm text-primary">{m.name}</h3>
+                    <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-bold">{m.role}</span>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mt-1">{m.bio}</p>
+                    <div className="flex items-center gap-2 pt-3">
+                      <a
+                        href={m.instagram}
+                        aria-label={`${m.name} on Instagram`}
+                        className="w-9 h-9 rounded-full bg-surface-container-high text-secondary flex items-center justify-center hover:bg-secondary hover:text-on-secondary transition-colors"
+                      >
+                        <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor" aria-hidden="true">
+                          <path d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.16-.42-.36-1.06-.41-2.23C2.17 15.58 2.16 15.2 2.16 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16Zm0 1.62c-3.15 0-3.52.01-4.76.07-1.15.05-1.77.24-2.19.41-.55.21-.94.47-1.35.88-.41.41-.67.8-.88 1.35-.17.42-.36 1.04-.41 2.19-.06 1.24-.07 1.61-.07 4.76s.01 3.52.07 4.76c.05 1.15.24 1.77.41 2.19.21.55.47.94.88 1.35.41.41.8.67 1.35.88.42.17 1.04.36 2.19.41 1.24.06 1.61.07 4.76.07s3.52-.01 4.76-.07c1.15-.05 1.77-.24 2.19-.41.55-.21.94-.47 1.35-.88.41-.41.67-.8.88-1.35.17-.42.36-1.04.41-2.19.06-1.24.07-1.61.07-4.76s-.01-3.52-.07-4.76c-.05-1.15-.24-1.77-.41-2.19a3.6 3.6 0 0 0-.88-1.35 3.6 3.6 0 0 0-1.35-.88c-.42-.17-1.04-.36-2.19-.41-1.24-.06-1.61-.07-4.76-.07Zm0 2.76a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6Zm0 1.62a3.68 3.68 0 1 0 0 7.36 3.68 3.68 0 0 0 0-7.36Zm5.48-2.9a1.24 1.24 0 1 1 0 2.48 1.24 1.24 0 0 1 0-2.48Z" />
+                        </svg>
+                      </a>
+                      <a
+                        href={m.linkedin}
+                        aria-label={`${m.name} on LinkedIn`}
+                        className="w-9 h-9 rounded-full bg-surface-container-high text-secondary flex items-center justify-center hover:bg-secondary hover:text-on-secondary transition-colors"
+                      >
+                        <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor" aria-hidden="true">
+                          <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6 0h3.8v1.64h.05c.53-1 1.82-2.05 3.75-2.05 4.01 0 4.75 2.64 4.75 6.07V21h-4v-5.4c0-1.29-.02-2.95-1.8-2.95-1.8 0-2.08 1.4-2.08 2.85V21H9V9Z" />
+                        </svg>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         </div>
       </main>
 
-      {/* Footer */}
+      {/* ─── Footer ─── */}
       <footer className="w-full bg-surface-container-low shadow-[0_1px_8px_rgba(10,41,71,0.04)] pt-space-xl pb-space-lg">
         <div className="max-w-7xl mx-auto px-margin md:px-margin-lg">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-lg pb-space-xl">
@@ -297,15 +485,19 @@ export default function Landing() {
               <Link className="font-label-md text-label-md text-secondary hover:text-primary transition-colors" to="/login">Apply as an Artisan →</Link>
             </div>
           </div>
-          <div className="pt-space-md flex flex-col md:flex-row items-center justify-between gap-space-md border-t border-outline-variant/40">
-            <span className="font-body-sm text-body-sm text-on-surface-variant">© 2025 Qalashetra Luxury Arts. All rights reserved.</span>
-            <div className="flex items-center gap-space-md">
-              <a className="font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Privacy Policy</a>
-              <a className="font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors" href="#">Terms of Service</a>
-            </div>
-          </div>
         </div>
       </footer>
+
+      {/* ─── Sub footer ─── */}
+      <div className="w-full bg-primary text-on-primary">
+        <div className="max-w-7xl mx-auto px-margin md:px-margin-lg py-space-md flex flex-col md:flex-row items-center justify-between gap-space-sm">
+          <span className="font-body-sm text-body-sm text-on-primary/80">© 2026 Qalashetra Luxury Arts. All rights reserved.</span>
+          <div className="flex items-center gap-space-md">
+            <a className="font-body-sm text-body-sm text-on-primary/80 hover:text-on-primary transition-colors" href="#">Privacy Policy</a>
+            <a className="font-body-sm text-body-sm text-on-primary/80 hover:text-on-primary transition-colors" href="#">Terms of Service</a>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
