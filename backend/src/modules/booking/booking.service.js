@@ -21,7 +21,7 @@ const notifyTeamOfLead = async (booking, client) => {
     const to = process.env.ADMIN_NOTIFY_EMAIL;
     if (to) {
         try {
-            await sendMail({ to, ...adminLeadEmail({ booking, client }) });
+            await sendMail({ to, ...adminLeadEmail({ booking, client }), category: "admin_lead" });
         } catch (err) {
             console.error("✉️  Lead email failed:", err.message);
         }

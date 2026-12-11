@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { timeRange } from "../../lib/time";
 import PageLoader from "../../components/PageLoader";
+import CopyPayLink from "../../components/CopyPayLink";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -83,12 +84,13 @@ export default function AdminLeads() {
 
                 <div className="mt-3 flex items-center justify-between border-t border-outline-variant/30 pt-3">
                   <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2 justify-end">
                     {phone && (
                       <a href={`tel:${phone}`} className="px-4 py-2 rounded-full border border-outline-variant/60 text-label-md font-label-md text-on-surface-variant hover:text-primary hover:border-secondary transition flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-[18px]">call</span> Call
                       </a>
                     )}
+                    <CopyPayLink booking={b} />
                     {wa ? (
                       <a href={wa} target="_blank" rel="noreferrer" className="btn-primary px-4 py-2">
                         <span className="material-symbols-outlined text-[18px]">chat</span> WhatsApp

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Services Listing — Wireframe</title>
+<style>
+  :root {
+    --page: #ebebe8;
+    --frame: #ffffff;
+    --line: #bdbdba;
+    --line-strong: #8f8f8c;
+    --fill: #f2f2f0;
+    --fill-2: #e7e7e4;
+    --ink: #3b3b39;
+    --ink-soft: #7a7a77;
+    --note: #4d6b82;
+    --note-bg: #eef4f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    padding: 28px 16px 64px;
+  }
+  .wrap { max-width: 840px; margin: 0 auto; }
+
+  .legend {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--note-bg); border: 1px solid #cfe0ea; border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 20px; color: var(--note); font-size: 13px;
+  }
+  .legend b { color: #33505f; }
+
+  .frame { background: var(--frame); border: 2px solid var(--line-strong); border-radius: 18px; overflow: hidden; }
+
+  .sec { border-bottom: 2px dashed var(--line); padding: 20px; }
+  .sec:last-child { border-bottom: none; }
+
+  .seclabel {
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink-soft); font-weight: 700; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .seclabel .n {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--ink);
+    color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; letter-spacing: 0;
+  }
+
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 2px solid var(--line); }
+  .box { border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--fill);
+         display: flex; align-items: center; justify-content: center; color: var(--ink-soft); font-size: 13px; }
+  .logo { width: 84px; height: 30px; }
+  .nav { flex: 1; height: 30px; }
+  .login { width: 72px; height: 30px; }
+  .pill { border-radius: 999px; }
+
+  .crumb { font-size: 13px; color: var(--ink-soft); padding: 12px 20px 0; }
+
+  /* page header */
+  .pagehead { text-align: center; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; margin-bottom: 8px; }
+  .h { height: 30px; width: 46%; background: var(--fill-2); border-radius: 6px; margin: 0 auto 12px; }
+  .line { height: 11px; background: var(--fill-2); border-radius: 5px; margin: 0 auto 8px; }
+  .line.w70 { width: 70%; } .line.w60 { width: 60%; } .line.w50 { width: 50%; } .line.w80 { width: 80%; } .line.w90 { width: 90%; }
+
+  /* optional category filter */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  .chip { height: 30px; padding: 0 14px; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* image placeholder with cross */
+  .img {
+    position: relative; background: var(--fill);
+    border: 1.5px solid var(--line-strong); border-radius: 10px;
+    background-image:
+      linear-gradient(to top right, transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px)),
+      linear-gradient(to top left,  transparent calc(50% - 1px), var(--line) calc(50% - 1px), var(--line) calc(50% + 1px), transparent calc(50% + 1px));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .img span {
+    position: relative; background: var(--frame); padding: 3px 8px; border-radius: 6px;
+    color: var(--ink-soft); font-size: 11px; border: 1px dashed var(--line-strong);
+  }
+
+  /* service card grid */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { border: 1.5px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--frame); position: relative; display: flex; flex-direction: column; }
+  .card .thumb { height: 120px; border: none; border-bottom: 1.5px solid var(--line-strong); border-radius: 0; }
+  .card .body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .card .cname { font-weight: 700; font-size: 14px; }
+  .card .pricerow { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 8px; }
+  .card .price { font-size: 12px; color: var(--ink-soft); }
+  .card .price b { color: var(--ink); font-size: 15px; }
+  .card .view { height: 32px; padding: 0 12px; font-size: 12px; background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge { position: absolute; top: 10px; left: 10px; background: var(--ink); color: #fff; font-size: 10px;
+           letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+  .card.soon { opacity: .75; }
+  .card.soon .view { background: var(--fill); color: var(--ink-soft); border-color: var(--line-strong); }
+
+  .note {
+    background: var(--note-bg); border: 1px dashed #9fc0d4; color: var(--note);
+    font-size: 12px; border-radius: 8px; padding: 8px 10px; margin-top: 14px;
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .note::before { content: "✎"; }
+
+  .foot { background: var(--fill-2); }
+  .footgrid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; }
+  .subfoot { background: var(--ink); color: #cfcfcc; font-size: 12px; padding: 12px 20px; display: flex; justify-content: space-between; }
+
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .footgrid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="legend">
+    <span>ℹ️</span>
+    <div><b>Low-fidelity wireframe — Services listing page.</b> This is where the header "Book an Artist" button, the nav "Services" link, and the landing "Explore More" link all land. Client picks a service here → goes to its Service Details page. Boxes with ✕ are images; grey bars are text.</div>
+  </div>
+
+  <div class="frame">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <div class="box logo">Logo</div>
+      <div class="box nav">Nav Links</div>
+      <div class="box login pill">Login</div>
+    </div>
+
+    <!-- Breadcrumb -->
+    <div class="crumb">← Home &nbsp;/&nbsp; <b>Services</b></div>
+
+    <!-- Page header -->
+    <div class="sec pagehead">
+      <div class="eyebrow">Curated Specialties</div>
+      <div class="h"></div>
+      <div class="line w70"></div>
+      <div class="line w50"></div>
+
+      <!-- Optional category filter -->
+      <div class="filters">
+        <div class="box chip pill on">All</div>
+        <div class="box chip pill">Live Art</div>
+        <div class="box chip pill">Painting</div>
+        <div class="box chip pill">Coming soon</div>
+      </div>
+      <div class="note">Optional filter chips by category — drop these if you just want one flat grid. Tell me.</div>
+    </div>
+
+    <!-- Service grid -->
+    <div class="sec">
+      <div class="seclabel"><span class="n">1</span> All Services (click a card → Service Details)</div>
+      <div class="grid">
+
+        <div class="card">
+          <div class="img thumb"><span>Caricature</span></div>
+          <div class="body">
+            <div class="cname">Caricature</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">from <b>₹—</b></div>
+              <div class="box view pill">View →</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="img thumb"><span>Doodle Painting</span></div>
+          <div class="body">
+            <div class="cname">Doodle Painting</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">from <b>₹—</b></div>
+              <div class="box view pill">View →</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="img thumb"><span>Wedding Live Painting</span></div>
+          <div class="body">
+            <div class="cname">Wedding Live Painting</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">from <b>₹—</b></div>
+              <div class="box view pill">View →</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="img thumb"><span>Service 4</span></div>
+          <div class="body">
+            <div class="cname">Service name</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">from <b>₹—</b></div>
+              <div class="box view pill">View →</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="img thumb"><span>Service 5</span></div>
+          <div class="body">
+            <div class="cname">Service name</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">from <b>₹—</b></div>
+              <div class="box view pill">View →</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card soon">
+          <div class="badge">Coming soon</div>
+          <div class="img thumb"><span>Upcoming</span></div>
+          <div class="body">
+            <div class="cname">Up Coming Service</div>
+            <div class="line w90"></div><div class="line w60"></div>
+            <div class="pricerow">
+              <div class="price">&nbsp;</div>
+              <div class="box view pill">Notify me</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="note">Each card: image · name · one-line blurb · starting price · "View" (→ Service Details). "Coming soon" cards are greyed and non-bookable. Grid = 3 cols desktop, 2 cols mobile.</div>
+    </div>
+
+    <!-- Footer -->
+    <div class="sec foot">
+      <div class="seclabel">Footer</div>
+      <div class="footgrid">
+        <div><div class="line w70"></div><div class="line w90"></div><div class="line w80"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+        <div><div class="line w60"></div><div class="line w80"></div><div class="line w70"></div></div>
+      </div>
+    </div>
+    <div class="subfoot"><span>© Qalashetra — sub footer</span><span>Privacy · Terms</span></div>
+
+  </div>
+</div>
+
+</body>
+</html>

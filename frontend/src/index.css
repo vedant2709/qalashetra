@@ -127,6 +127,14 @@
   --spacing-gutter-lg: 2rem;
 }
 
+/* Smooth in-page anchor scrolling; scroll-padding clears the fixed 80px header
+   so sections land just below it (ScrollToTop uses behavior:"instant", so route
+   changes are unaffected by this). */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
 body {
   margin: 0;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

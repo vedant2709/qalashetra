@@ -14,6 +14,8 @@ const Layout = lazy(() => import("./components/Layout"));
 const AdminLayout = lazy(() => import("./components/AdminLayout"));
 const ArtistLayout = lazy(() => import("./components/ArtistLayout"));
 const Landing = lazy(() => import("./pages/Landing"));
+const Services = lazy(() => import("./pages/Services"));
+const ServiceDetails = lazy(() => import("./pages/ServiceDetails"));
 const Login = lazy(() => import("./pages/Login"));
 const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
 const Book = lazy(() => import("./pages/Book"));
@@ -40,6 +42,8 @@ export default function App() {
     <ScrollToTop />
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/services" element={<Services />} />
+      <Route path="/services/:key" element={<ServiceDetails />} />
       <Route path="/login" element={<Login />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
 

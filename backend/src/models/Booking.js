@@ -12,7 +12,7 @@ const bookingItemSchema = new mongoose.Schema(
     {
         service: {
             type: String,
-            enum: ["caricature", "livepainting", "mehndi", "nailart", "bridalmehndi"],
+            enum: ["caricature", "doodle", "weddingpainting"],
             required: true,
         },
         pricingType: {

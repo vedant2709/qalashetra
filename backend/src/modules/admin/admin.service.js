@@ -2,10 +2,11 @@ import mongoose from "mongoose";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
 import ArtistProfile from "../../models/ArtistProfile.js";
+import EmailLog from "../../models/EmailLog.js";
 import { PLATFORM_COMMISSION_RATE } from "../../config/platform.js";
 import { sendMail } from "../../config/mailer.js";
 import { sendWhatsApp, isWhatsAppConfigured } from "../../config/whatsapp.js";
-import { artistAssignedEmail } from "../../utils/emailTemplates.js";
+import { artistAssignedEmail, balancePaidEmail } from "../../utils/emailTemplates.js";
 import { artistAssignedWhatsApp } from "../../utils/whatsappMessages.js";
 
 const httpError = (message, statusCode) => {
@@ -161,7 +162,7 @@ export const assignArtists = async (bookingId, artistIds) => {
         if (client?.email) {
             try {
                 const mail = artistAssignedEmail({ name: client.name, booking });
-                await sendMail({ to: client.email, ...mail });
+                await sendMail({ to: client.email, ...mail, category: "artist_assigned" });
             } catch (err) {
                 console.error("✉️  Artist-assigned email failed:", err.message);
             }
@@ -227,7 +228,38 @@ export const markBalanceCollected = async (bookingId) => {
     booking.paymentStatus = "fully_paid";
     booking.payment.balance = { ...booking.payment?.balance, paidAt: new Date(), method: "cash" };
     await booking.save();
+
+    // Receipt to the client — same "fully paid" email as the online path. Best-effort.
+    try {
+        await booking.populate("client", "name email");
+        if (booking.client?.email) {
+            const mail = balancePaidEmail({ name: booking.client.name, booking });
+            await sendMail({ to: booking.client.email, ...mail, category: "fully_paid" });
+        }
+    } catch (err) {
+        console.error("✉️  Balance-paid (cash) email failed:", err.message);
+    }
     return booking;
+};
+
+// Email usage stats — total volume + per-category + today/month vs Resend caps.
+export const getEmailStats = async () => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [total, today, thisMonth, byCat] = await Promise.all([
+        EmailLog.countDocuments({}),
+        EmailLog.countDocuments({ sentAt: { $gte: startOfToday } }),
+        EmailLog.countDocuments({ sentAt: { $gte: startOfMonth } }),
+        EmailLog.aggregate([{ $group: { _id: "$category", count: { $sum: 1 } } }]),
+    ]);
+
+    const byCategory = {};
+    for (const r of byCat) byCategory[r._id] = r.count;
+
+    // Resend free-tier limits — surfaced so admin sees headroom before silent fails.
+    return { total, today, thisMonth, byCategory, caps: { daily: 100, monthly: 3000 } };
 };
 
 export const updateStatus = async (bookingId, status) => {

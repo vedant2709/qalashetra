@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { bookingWhatsAppLink } from "../lib/whatsapp";
@@ -9,21 +9,23 @@ const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const DRAFT_KEY = "qala_booking_draft"; // carries the config through login
+const PRESELECT_KEY = "qala_preselect"; // {service, packageId} chosen on a Service Details page
 
 // Human-friendly icon + one-liner per service (keeps the internal pricingType
 // jargon out of the UI).
 const SERVICE_META = {
   caricature: { icon: "draw", tagline: "Live 3-minute guest portraits" },
-  livepainting: { icon: "palette", tagline: "Your event painted live on canvas" },
-  mehndi: { icon: "spa", tagline: "Bridal & guest henna artistry" },
-  nailart: { icon: "brush", tagline: "Pop-up nail glam bar" },
-  bridalmehndi: { icon: "diamond", tagline: "Full bridal hands & feet" },
+  doodle: { icon: "gesture", tagline: "Live collaborative doodle station" },
+  weddingpainting: { icon: "palette", tagline: "Your wedding painted live on canvas" },
 };
 const fromPrice = (svc) => Math.min(...Object.values(svc.packages).map((p) => p.price));
 
 export default function Book() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  // Where the user came from (a Service Details page), for the Back button.
+  const [backTo, setBackTo] = useState(() => location.state?.from || null);
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,6 +40,7 @@ export default function Book() {
   const [city, setCity] = useState("");
   const [contactPreference, setContactPreference] = useState("pay");
   const [selected, setSelected] = useState({}); // service -> { packageId, quantity }
+  const [editingServices, setEditingServices] = useState(false); // expand the picker on /book
 
   // Advisory, auto-fetched availability for the chosen date. Shown as a status
   // pill on each service card (Available / Limited / Not available). Not enforced.
@@ -47,6 +50,36 @@ export default function Book() {
   useEffect(() => {
     api.catalog().then(setCatalog).catch((e) => setError(e.message));
   }, []);
+
+  // Fallback for the Back button if navigation state was lost (e.g. refresh).
+  useEffect(() => {
+    if (!backTo) {
+      const stored = localStorage.getItem("qala_book_from");
+      if (stored) setBackTo(stored);
+    }
+    localStorage.removeItem("qala_book_from");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A package pre-selected on a Service Details page (service + packageId),
+  // applied for everyone (logged in or not) so the choice carries into the flow.
+  // A full draft resume (post-login) takes precedence and skips this.
+  useEffect(() => {
+    if (!catalog) return;
+    if (localStorage.getItem(DRAFT_KEY)) return;
+    const raw = localStorage.getItem(PRESELECT_KEY);
+    if (!raw) return;
+    localStorage.removeItem(PRESELECT_KEY);
+    try {
+      const { service, packageId } = JSON.parse(raw);
+      const svc = catalog.services[service];
+      if (!svc || svc.comingSoon) return;
+      const pid = svc.packages[packageId] ? packageId : Object.keys(svc.packages)[0];
+      setSelected((prev) => ({ ...prev, [service]: { packageId: pid, quantity: 1 } }));
+    } catch {
+      // ignore a malformed preselect
+    }
+  }, [catalog]);
 
   const toggleService = (key) => {
     setSelected((prev) => {
@@ -114,7 +147,7 @@ export default function Book() {
 
   const payloadFrom = (d) => ({
     occasion: d.occasion,
-    guestCount: Number(d.guestCount),
+    guestCount: Number(d.guestCount) || 50,
     phone: d.phone,
     eventDate: d.eventDate,
     startTime: d.startTime,
@@ -201,14 +234,14 @@ export default function Book() {
   const timeValid = startTime && endTime && endTime > startTime;
   // Indian mobile: 10 digits (6-9 start), optional +91 / 91 prefix.
   const phoneValid = /^(\+?91)?[6-9]\d{9}$/.test(phone.replace(/[\s-]/g, ""));
-  const canSubmit =
-    occasion && eventDate && timeValid && phoneValid && address && Number(guestCount) > 0 && Object.keys(selected).length > 0;
+  const hasSelection = Object.keys(selected).length > 0;
+  const showPicker = !hasSelection || editingServices; // summary when a selection exists
+  const canSubmit = hasSelection && occasion && eventDate && timeValid && phoneValid && address;
 
   // Tells the user exactly what's left before they can proceed.
   const nextStepHint =
-    Object.keys(selected).length === 0 ? "Add at least one service"
+    !hasSelection ? "Choose a service"
       : !occasion ? "Pick an occasion"
-      : !(Number(guestCount) > 0) ? "Enter your guest count"
       : !eventDate ? "Choose your event date"
       : !timeValid ? "Add a valid start & end time"
       : !phoneValid ? "Add your mobile number"
@@ -222,6 +255,15 @@ export default function Book() {
 
   return (
     <div className="space-y-5 pb-28">
+      {backTo && (
+        <Link
+          to={backTo}
+          className="inline-flex items-center gap-1 text-label-md font-label-md text-on-surface-variant hover:text-primary transition-colors"
+        >
+          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+          Back to service
+        </Link>
+      )}
       <div>
         <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">Book your artists</h1>
         <p className="font-body-md text-body-md text-on-surface-variant">
@@ -229,28 +271,39 @@ export default function Book() {
         </p>
       </div>
 
-      <Section n="1" title="Occasion & guests">
-        <div className="flex flex-wrap gap-2">
-          {catalog.occasions.map((o) => (
-            <Chip key={o} active={occasion === o} onClick={() => setOccasion(o)}>
-              {cap(o)}
-            </Chip>
-          ))}
-        </div>
-        <label className="block mt-4 text-label-md font-label-md text-on-surface-variant">Guest count</label>
-        <input
-          type="number"
-          min="1"
-          className="input mt-1 max-w-[160px]"
-          value={guestCount}
-          onChange={(e) => setGuestCount(e.target.value)}
-        />
-        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-          Helps us plan — one dedicated artist will cover your event.
-        </p>
-      </Section>
+      {!showPicker && (
+        <Section n="1" title="Your selection">
+          <div className="space-y-2">
+            {Object.entries(selected).map(([key, sel]) => {
+              const svc = catalog.services[key];
+              const pkg = svc.packages[sel.packageId];
+              const meta = SERVICE_META[key] || {};
+              return (
+                <div key={key} className="flex items-center gap-3 rounded-xl border border-secondary/30 bg-secondary/[0.04] p-3.5">
+                  <span className="w-11 h-11 rounded-xl grid place-items-center shrink-0 bg-secondary text-on-secondary">
+                    <span className="material-symbols-outlined text-[24px]">{meta.icon || "palette"}</span>
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-label-lg text-label-lg text-primary">{svc.label}</span>
+                    <span className="block text-body-sm text-on-surface-variant">{pkg.label}</span>
+                  </span>
+                  <span className="font-label-lg text-label-lg text-primary shrink-0">{RUPEE(pkg.price)}</span>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setEditingServices(true)}
+              className="inline-flex items-center gap-1 mt-1 text-label-md font-label-md text-secondary hover:text-primary transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">edit</span> Change
+            </button>
+          </div>
+        </Section>
+      )}
 
-      <Section n="2" title="Choose your services">
+      {showPicker && (
+      <Section n="1" title="Choose your service">
         <div className="space-y-3">
           {Object.entries(catalog.services).map(([key, svc]) => {
             const meta = SERVICE_META[key] || {};
@@ -341,10 +394,25 @@ export default function Book() {
             );
           })}
         </div>
+        {hasSelection && (
+          <button type="button" onClick={() => setEditingServices(false)} className="btn-primary mt-4">
+            Done
+          </button>
+        )}
       </Section>
+      )}
 
-      <Section n="3" title="Event details">
-        <div className="grid sm:grid-cols-2 gap-3">
+      <Section n="2" title="Event details">
+        <label className="block text-label-md font-label-md text-on-surface-variant mb-2">Occasion</label>
+        <div className="flex flex-wrap gap-2">
+          {catalog.occasions.map((o) => (
+            <Chip key={o} active={occasion === o} onClick={() => setOccasion(o)}>
+              {cap(o)}
+            </Chip>
+          ))}
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3 mt-4">
           <div>
             <label className="text-label-md font-label-md text-on-surface-variant">Event date</label>
             <input
@@ -387,6 +455,21 @@ export default function Book() {
             Availability for {shortDate(eventDate)} is shown on each service above. You can still book either way — we'll confirm your artists.
           </p>
         )}
+
+        <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">
+          Guest count <span className="font-normal text-on-surface-variant/70">(optional)</span>
+        </label>
+        <input
+          type="number"
+          min="1"
+          className="input mt-1 max-w-[160px]"
+          value={guestCount}
+          onChange={(e) => setGuestCount(e.target.value)}
+          placeholder="e.g. 100"
+        />
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          Helps us plan — one dedicated artist will cover your event.
+        </p>
 
         <label className="text-label-md font-label-md text-on-surface-variant mt-3 block">Mobile number</label>
         <input

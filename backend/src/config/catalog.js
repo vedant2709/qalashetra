@@ -21,51 +21,27 @@ export const CATALOG = {
         pricingType: "duration",   // Type A
         teamSized: false,          // single-artist model: one artist per booking
         packages: {
-            mini_2h: { label: "Mini · 2 hrs", price: 2500 },
-            half_4h: { label: "Half Day · 4 hrs", price: 4000 },
-            full_8h: { label: "Full Day · 8 hrs", price: 10000 },
+            h3: { label: "3 hours", price: 7000 },
+            h4: { label: "4 hours", price: 9000 },
+            h5: { label: "5 hours", price: 11000 },
         },
     },
-    livepainting: {
-        label: "Live Painting",
+    doodle: {
+        label: "Doodle Station",
         pricingType: "duration",   // Type A
-        teamSized: false,          // single-artist model: one artist per booking
-        comingSoon: true,          // not bookable yet — shown as "Coming soon"
-        packages: {
-            mini_2h: { label: "Mini · 2 hrs", price: 5000 },
-            half_4h: { label: "Half Day · 4 hrs", price: 8000 },
-            full_8h: { label: "Full Day · 8 hrs", price: 15000 },
-        },
-    },
-    mehndi: {
-        label: "Mehndi",
-        pricingType: "people",     // Type B
-        teamSized: false,          // the package itself covers "up to N people"
-        comingSoon: true,
-        packages: {
-            upto_5: { label: "Up to 5 people", price: 2500 },
-            upto_10: { label: "Up to 10 people", price: 4500 },
-            upto_20: { label: "Up to 20 people", price: 8000 },
-        },
-    },
-    nailart: {
-        label: "Nail Art",
-        pricingType: "people",     // Type B
         teamSized: false,
-        comingSoon: true,
         packages: {
-            upto_5: { label: "Up to 5 people", price: 1800 },
-            upto_10: { label: "Up to 10 people", price: 3200 },
-            upto_20: { label: "Up to 20 people", price: 6000 },
+            h3: { label: "3 hours", price: 9000 },
+            h4: { label: "4 hours", price: 12000 },
+            h5: { label: "5 hours", price: 15000 },
         },
     },
-    bridalmehndi: {
-        label: "Bridal Mehndi",
+    weddingpainting: {
+        label: "Wedding Painting",
         pricingType: "fixed",      // Type C
         teamSized: false,
-        comingSoon: true,
         packages: {
-            bridal: { label: "Bridal · full hands & feet", price: 8000 },
+            standard: { label: "Canvas · approx 2–2.5 ft", price: 24000 },
         },
     },
 };

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { api } from "../../api";
 import { timeRange } from "../../lib/time";
 import PageLoader from "../../components/PageLoader";
+import CopyPayLink from "../../components/CopyPayLink";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const STATUS = {
@@ -12,7 +13,22 @@ const STATUS = {
   completed: "bg-surface-variant text-on-surface-variant",
   cancelled: "bg-error-container text-on-error-container",
 };
-const STATUS_LABEL = { in_progress: "In progress" };
+const STATUS_LABEL = { in_progress: "In progress", to_confirm: "To confirm" };
+
+// Combine the booking's calendar date with its endTime into a real end datetime.
+function scheduledEnd(b) {
+  if (!b.eventDate || !b.endTime) return null;
+  const datePart = new Date(b.eventDate).toISOString().slice(0, 10); // YYYY-MM-DD
+  const end = new Date(`${datePart}T${b.endTime}`); // interpreted in admin's local tz
+  return isNaN(end.getTime()) ? null : end;
+}
+// Event's scheduled end has passed but it isn't completed/cancelled yet → nudge
+// admin to confirm completion (covers the "artist had no network to check out" case).
+function needsCompletionConfirm(b) {
+  if (!["assigned", "in_progress"].includes(b.status)) return false;
+  const end = scheduledEnd(b);
+  return end ? Date.now() > end.getTime() : false;
+}
 // Allowed next statuses (mirrors the backend pay-first transition rules).
 // paid → assigned happens via the Assign action, not a status button.
 // assigned → in_progress → completed is driven by the artist's Start/End taps.
@@ -24,7 +40,7 @@ const NEXT = {
   completed: [],
   cancelled: [],
 };
-const FILTERS = ["paid", "requested", "assigned", "in_progress", "completed", "cancelled", "all"];
+const FILTERS = ["paid", "to_confirm", "requested", "assigned", "in_progress", "completed", "cancelled", "all"];
 
 export default function AdminQueue() {
   const [filter, setFilter] = useState("paid");
@@ -38,8 +54,15 @@ export default function AdminQueue() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const { bookings } = await api.adminBookings(filter === "all" ? undefined : filter);
-      setBookings(bookings);
+      // "To confirm" isn't a stored status — fetch all and filter to events whose
+      // scheduled end has passed but aren't completed yet.
+      if (filter === "to_confirm") {
+        const { bookings } = await api.adminBookings();
+        setBookings(bookings.filter(needsCompletionConfirm));
+      } else {
+        const { bookings } = await api.adminBookings(filter === "all" ? undefined : filter);
+        setBookings(bookings);
+      }
     } catch (e) {
       setError(e.message);
     }
@@ -103,6 +126,8 @@ export default function AdminQueue() {
     }
   };
 
+  const toConfirmCount = bookings ? bookings.filter(needsCompletionConfirm).length : 0;
+
   return (
     <div className="space-y-5">
       <div>
@@ -133,6 +158,21 @@ export default function AdminQueue() {
         <div className="text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>
       )}
 
+      {/* Schedule-based nudge: events past their end time that still need confirming */}
+      {filter !== "to_confirm" && toConfirmCount > 0 && (
+        <button
+          onClick={() => setFilter("to_confirm")}
+          className="w-full flex items-center gap-2 rounded-xl bg-secondary/10 border border-secondary/30 px-4 py-3 text-left text-body-sm text-on-surface hover:bg-secondary/15 transition cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px] text-secondary">schedule</span>
+          <span className="flex-1">
+            <b>{toConfirmCount}</b> event{toConfirmCount === 1 ? "" : "s"} here {toConfirmCount === 1 ? "is" : "are"} past the
+            scheduled end — confirm completion.
+          </span>
+          <span className="font-label-md font-label-md text-secondary whitespace-nowrap">View →</span>
+        </button>
+      )}
+
       {!bookings ? (
         <PageLoader fullscreen={false} />
       ) : bookings.length === 0 ? (
@@ -143,6 +183,7 @@ export default function AdminQueue() {
         <div className="space-y-4">
           {bookings.map((b) => {
             const canAssign = b.status === "paid" || b.status === "assigned";
+            const confirm = needsCompletionConfirm(b);
             return (
               <div
                 key={b._id}
@@ -189,6 +230,17 @@ export default function AdminQueue() {
                   <span className="font-headline-sm text-headline-sm text-primary">{RUPEE(b.totalPrice)}</span>
                 </div>
 
+                {/* Schedule nudge — end time passed, not completed */}
+                {confirm && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl bg-secondary/10 border border-secondary/30 px-3 py-2.5 text-body-sm text-on-surface">
+                    <span className="material-symbols-outlined text-[18px] text-secondary">schedule</span>
+                    <span>
+                      Scheduled end ({timeRange(b.startTime, b.endTime) || b.endTime}) has passed. If the event is done,
+                      confirm completion — this unlocks the balance &amp; payout.
+                    </span>
+                  </div>
+                )}
+
                 {/* Actions */}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {canAssign && (
@@ -204,7 +256,11 @@ export default function AdminQueue() {
                       key={s}
                       disabled={working}
                       onClick={() => changeStatus(b._id, s)}
-                      className="px-4 py-2 rounded-full border border-outline-variant/60 text-label-md font-label-md text-on-surface-variant hover:border-secondary hover:text-secondary transition cursor-pointer capitalize"
+                      className={`px-4 py-2 rounded-full text-label-md font-label-md transition cursor-pointer capitalize ${
+                        s === "completed" && confirm
+                          ? "bg-secondary text-on-secondary border border-secondary hover:brightness-95"
+                          : "border border-outline-variant/60 text-on-surface-variant hover:border-secondary hover:text-secondary"
+                      }`}
                     >
                       Mark {s}
                     </button>
@@ -218,6 +274,7 @@ export default function AdminQueue() {
                       Collect balance {RUPEE(b.balanceAmount)} (cash)
                     </button>
                   )}
+                  <CopyPayLink booking={b} />
                 </div>
 
                 {/* Payment status */}
