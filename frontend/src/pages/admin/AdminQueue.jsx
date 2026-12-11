@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "../../api";
 import { timeRange } from "../../lib/time";
+import PageLoader from "../../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const STATUS = {
@@ -133,7 +134,7 @@ export default function AdminQueue() {
       )}
 
       {!bookings ? (
-        <div className="text-on-surface-variant">Loading…</div>
+        <PageLoader fullscreen={false} />
       ) : bookings.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
           No bookings in “{filter}”.

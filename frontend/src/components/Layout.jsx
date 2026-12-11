@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import VerifyBanner from "./VerifyBanner";
+import BottomNav from "./BottomNav";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -17,13 +18,13 @@ export default function Layout() {
     }`;
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface texture-grain">
       <header className="sticky top-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(10,41,71,0.04)]">
         <div className="h-20 max-w-5xl mx-auto px-margin flex items-center justify-between">
           <Link to="/" className="font-headline-sm text-headline-sm text-primary tracking-tight">
             Qalashetra
           </Link>
-          <nav className="flex items-center gap-space-xs">
+          <nav className="hidden md:flex items-center gap-space-xs">
             <NavLink to="/book" className={link}>Book</NavLink>
             {user && <NavLink to="/bookings" className={link}>My Bookings</NavLink>}
             {user?.role === "admin" && (
@@ -48,10 +49,11 @@ export default function Layout() {
           </nav>
         </div>
       </header>
-      <main className="max-w-3xl mx-auto px-margin py-space-xl">
+      <main className="max-w-3xl mx-auto px-margin pt-space-xl pb-28 md:pb-space-xl">
         <VerifyBanner />
         <Outlet />
       </main>
+      <BottomNav />
     </div>
   );
 }

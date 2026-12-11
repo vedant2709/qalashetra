@@ -13,6 +13,7 @@ const SERVICES = [
   },
   {
     name: "Mehndi Art",
+    comingSoon: true,
     icon: "spa",
     badge: "Traditional & modern",
     badgeClass: "bg-surface-container-high text-primary",
@@ -22,6 +23,7 @@ const SERVICES = [
   },
   {
     name: "Nail Glam Bar",
+    comingSoon: true,
     icon: "brush",
     badge: "Sangeet favorite",
     badgeClass: "bg-secondary-container text-on-secondary-container",
@@ -31,6 +33,7 @@ const SERVICES = [
   },
   {
     name: "Live Painting",
+    comingSoon: true,
     icon: "palette",
     badge: "Exclusive centerpiece",
     badgeClass: "bg-tertiary-fixed text-primary",
@@ -79,7 +82,7 @@ export default function Landing() {
             <Link className="hidden sm:inline-block font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" to={account}>
               {user ? (user.role === "admin" ? "Admin" : "My Bookings") : "Login"}
             </Link>
-            <Link className="h-12 px-space-lg rounded-full bg-secondary text-on-secondary font-label-md text-label-md flex items-center justify-center shadow-[0_4px_20px_-2px_rgba(10,41,71,0.06)] hover:brightness-95 transition-all" to="/book">Book an artist</Link>
+            <Link className="hidden sm:flex h-12 px-space-lg rounded-full bg-secondary text-on-secondary font-label-md text-label-md items-center justify-center shadow-[0_4px_20px_-2px_rgba(10,41,71,0.06)] hover:brightness-95 transition-all" to="/book">Book an artist</Link>
             <Link to={account} title={user?.name || "Account"} className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
               <span className="material-symbols-outlined text-on-primary text-[18px]">person</span>
             </Link>
@@ -89,8 +92,8 @@ export default function Landing() {
 
       <main className="w-full pt-20 bg-surface">
         <div className="flex flex-col w-full">
-          {/* Decorative divider */}
-          <div className="w-full flex items-center justify-center py-6 px-margin md:px-margin-lg">
+          {/* Decorative divider — desktop only (saves vertical space on phones) */}
+          <div className="w-full hidden sm:flex items-center justify-center py-6 px-margin md:px-margin-lg">
             <div className="w-full max-w-4xl flex items-center justify-center opacity-85">
               <svg className="w-full h-auto text-secondary max-h-16" fill="none" preserveAspectRatio="xMidYMid meet" viewBox="0 0 1000 120">
                 <path d="M 220,70 L 780,70" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" />
@@ -105,7 +108,7 @@ export default function Landing() {
           </div>
 
           {/* Hero */}
-          <section className="relative w-full overflow-hidden min-h-[580px] md:min-h-[640px] flex items-center justify-center py-20 px-margin md:px-margin-lg">
+          <section className="relative w-full overflow-hidden min-h-[520px] md:min-h-[640px] flex items-center justify-center py-14 md:py-20 px-margin md:px-margin-lg">
             <img
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuARxONfjdcxSXseiTYWIjIDj6kTHRorNJ7E_ddBAQs7cWpTOS9pxB_8fRHFCHtqnsDvoyYKrN5Ce7P2CgTx8XGwLi4jLqs-bHR8MLvUQLBg4aXaNj5PRCT6F_5SQjFAVc8VgPabR2NpoUGbn4Mlms_l_yVswDTOjvcYLo0jY75bvmcW5KIaom-Bgmyqo2S0OmJieW2n21tx5igvEe3JJuMZywoDnvYcaa5Ce21q6g4"
               alt="Elegant Indian celebration with live artists performing"
@@ -121,7 +124,21 @@ export default function Landing() {
               </div>
 
               <h1 className="font-headline-xl text-headline-xl text-surface leading-tight md:text-[56px] md:leading-[64px] tracking-tight font-bold max-w-3xl drop-shadow-md">
-                Artists for your celebration — booked in minutes
+                Artists for your{" "}
+                <span className="relative inline-block">
+                  celebration
+                  <svg
+                    className="absolute left-0 -bottom-1 w-full text-secondary-fixed"
+                    height="14"
+                    viewBox="0 0 300 16"
+                    preserveAspectRatio="none"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M4,10 C70,3 150,14 200,7 C240,2 275,9 297,8 L296,13 C250,15 205,8 165,12 C110,18 58,8 5,15 Z" />
+                  </svg>
+                </span>{" "}
+                — booked in minutes
               </h1>
 
               <p className="font-body-lg text-body-lg max-w-2xl leading-relaxed text-surface/90">
@@ -129,12 +146,12 @@ export default function Landing() {
                 painters, and bespoke tattoo masters curated for weddings, luxury galas, and milestones.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-space-md pt-2">
-                <Link to="/book" className="h-14 px-8 rounded-full bg-secondary text-on-secondary font-label-lg text-label-lg flex items-center justify-center gap-2 shadow-[0_12px_24px_-6px_rgba(128,85,51,0.5)] hover:brightness-95 transition-all transform hover:-translate-y-0.5">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-space-sm sm:gap-space-md pt-2 w-full max-w-sm sm:max-w-none mx-auto">
+                <Link to="/book" className="h-14 px-8 rounded-full bg-secondary text-on-secondary font-label-lg text-label-lg flex items-center justify-center gap-2 shadow-[0_12px_24px_-6px_rgba(128,85,51,0.5)] hover:brightness-95 active:scale-[0.98] transition-all sm:transform sm:hover:-translate-y-0.5">
                   <span>Book an artist</span>
                   <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
                 </Link>
-                <a href="#" className="h-14 px-7 rounded-full bg-surface-container-lowest/20 backdrop-blur-md border border-surface/30 text-surface font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-surface-container-lowest/30 transition-all">
+                <a href="#services" className="h-14 px-7 rounded-full bg-surface-container-lowest/20 backdrop-blur-md border border-surface/30 text-surface font-label-lg text-label-lg flex items-center justify-center gap-2 hover:bg-surface-container-lowest/30 active:scale-[0.98] transition-all">
                   <span className="material-symbols-outlined text-secondary-fixed text-[22px]">play_circle</span>
                   <span>Explore artists</span>
                 </a>
@@ -146,8 +163,8 @@ export default function Landing() {
                   ["currency_rupee", "Fixed transparent pricing"],
                   ["workspace_premium", "Arrival guarantee"],
                 ].map(([icon, label]) => (
-                  <div key={label} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-lowest/15 backdrop-blur-md border border-surface/20 text-surface font-label-md text-label-md shadow-sm">
-                    <span className="material-symbols-outlined text-secondary-fixed text-[18px]">{icon}</span>
+                  <div key={label} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest/15 backdrop-blur-md border border-surface/20 text-surface text-label-sm sm:text-label-md font-medium shadow-sm">
+                    <span className="material-symbols-outlined text-secondary-fixed text-[16px] sm:text-[18px]">{icon}</span>
                     <span>{label}</span>
                   </div>
                 ))}
@@ -156,7 +173,7 @@ export default function Landing() {
           </section>
 
           {/* Popular services */}
-          <section className="w-full bg-surface-container-low/60 py-20">
+          <section id="services" className="texture-grain w-full bg-surface-container-low/60 py-12 md:py-20">
             <div className="max-w-7xl mx-auto px-margin md:px-margin-lg">
               <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-space-md">
                 <div className="flex flex-col gap-space-xs">
@@ -177,13 +194,19 @@ export default function Landing() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
                 {SERVICES.map((s) => (
-                  <div key={s.name} className="group bg-surface-container-lowest rounded-2xl p-6 shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] hover:shadow-[0_16px_36px_-6px_rgba(10,41,71,0.12)] transition-all flex flex-col justify-between hover:-translate-y-1">
+                  <div key={s.name} className={`group bg-surface-container-lowest rounded-2xl p-6 shadow-[0_4px_20px_-2px_rgba(10,41,71,0.05)] transition-all flex flex-col justify-between ${s.comingSoon ? "" : "hover:shadow-[0_16px_36px_-6px_rgba(10,41,71,0.12)] hover:-translate-y-1"}`}>
                     <div>
                       <div className="relative h-44 rounded-xl overflow-hidden mb-5 bg-surface-container">
-                        <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt={s.name} src={s.img} />
-                        <span className={`absolute top-3 left-3 px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold shadow-sm ${s.badgeClass}`}>
-                          {s.badge}
-                        </span>
+                        <img className={`w-full h-full object-cover transition-transform duration-500 ${s.comingSoon ? "grayscale-[0.4] opacity-80" : "group-hover:scale-105"}`} alt={s.name} src={s.img} />
+                        {s.comingSoon ? (
+                          <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-semibold shadow-sm">
+                            Coming soon
+                          </span>
+                        ) : (
+                          <span className={`absolute top-3 left-3 px-3 py-1 rounded-full font-label-sm text-label-sm font-semibold shadow-sm ${s.badgeClass}`}>
+                            {s.badge}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="font-headline-sm text-headline-sm text-primary">{s.name}</h3>
@@ -196,7 +219,11 @@ export default function Landing() {
                         <span className="font-body-sm text-on-surface-variant block text-[11px] uppercase tracking-wider">Starting at</span>
                         <span className="font-headline-sm text-headline-sm text-primary">{s.price}</span>
                       </div>
-                      <Link to="/book" className="h-10 px-4 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center hover:bg-secondary transition-colors">Book</Link>
+                      {s.comingSoon ? (
+                        <span className="h-10 px-4 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md flex items-center">Coming soon</span>
+                      ) : (
+                        <Link to="/book" className="h-10 px-4 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center hover:bg-secondary transition-colors">Book</Link>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -215,7 +242,7 @@ export default function Landing() {
           </section>
 
           {/* Guarantee */}
-          <section className="w-full max-w-7xl mx-auto px-margin md:px-margin-lg py-16 md:py-24">
+          <section className="w-full max-w-7xl mx-auto px-margin md:px-margin-lg py-12 md:py-24">
             <div className="relative rounded-3xl bg-surface-container-high/70 p-8 md:p-14 shadow-xl overflow-hidden">
               <div className="absolute -right-16 -bottom-16 w-80 h-80 rounded-full bg-secondary/10 blur-3xl pointer-events-none" />
               <div className="flex items-center gap-3 mb-6">

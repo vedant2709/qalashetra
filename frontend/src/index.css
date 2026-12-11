@@ -63,12 +63,12 @@
   --font-label-sm: "Inter", sans-serif;
   --font-label-md: "Inter", sans-serif;
   --font-label-lg: "Inter", sans-serif;
-  --font-headline-sm: "Outfit", sans-serif;
-  --font-headline-md: "Outfit", sans-serif;
-  --font-headline-lg: "Outfit", sans-serif;
-  --font-headline-xl: "Outfit", sans-serif;
-  --font-headline-lg-mobile: "Outfit", sans-serif;
-  --font-headline-xl-mobile: "Outfit", sans-serif;
+  --font-headline-sm: "Fraunces", Georgia, serif;
+  --font-headline-md: "Fraunces", Georgia, serif;
+  --font-headline-lg: "Fraunces", Georgia, serif;
+  --font-headline-xl: "Fraunces", Georgia, serif;
+  --font-headline-lg-mobile: "Fraunces", Georgia, serif;
+  --font-headline-xl-mobile: "Fraunces", Georgia, serif;
 
   /* font sizes (size / line-height / tracking / weight) */
   --text-body-sm: 14px;
@@ -97,12 +97,13 @@
   --text-headline-md--line-height: 32px;
   --text-headline-md--letter-spacing: -0.01em;
   --text-headline-md--font-weight: 600;
-  --text-headline-lg: 36px;
-  --text-headline-lg--line-height: 44px;
+  /* Fluid on mobile → desktop (clamp) so big titles don't overflow phones. */
+  --text-headline-lg: clamp(1.75rem, 1.15rem + 2.6vw, 2.25rem); /* 28 → 36px */
+  --text-headline-lg--line-height: 1.18;
   --text-headline-lg--letter-spacing: -0.015em;
   --text-headline-lg--font-weight: 600;
-  --text-headline-xl: 48px;
-  --text-headline-xl--line-height: 56px;
+  --text-headline-xl: clamp(2.125rem, 1.35rem + 3.6vw, 3rem);   /* 34 → 48px */
+  --text-headline-xl--line-height: 1.15;
   --text-headline-xl--letter-spacing: -0.02em;
   --text-headline-xl--font-weight: 600;
   --text-headline-lg-mobile: 28px;
@@ -150,16 +151,77 @@ body {
 }
 
 @layer components {
+  /* min-h-11 = 44px, the mobile tap-target floor; active:scale gives tactile feedback */
   .input {
-    @apply w-full border border-outline-variant rounded-xl bg-surface-container-lowest px-3.5 py-2.5
-           text-sm text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition;
+    @apply w-full min-h-11 border border-outline-variant rounded-xl bg-surface-container-lowest px-3.5 py-2.5
+           text-base sm:text-sm text-on-surface outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 bg-secondary text-on-secondary rounded-full px-5 py-2.5
-           text-sm font-semibold hover:brightness-95 disabled:opacity-50 transition cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 min-h-11 bg-secondary text-on-secondary rounded-full px-5 py-2.5
+           text-sm font-semibold hover:brightness-95 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100
+           transition cursor-pointer select-none;
   }
   .btn-dark {
-    @apply inline-flex items-center justify-center gap-2 bg-primary text-on-primary rounded-full px-5 py-2.5
-           text-sm font-semibold hover:bg-secondary disabled:opacity-50 transition cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 min-h-11 bg-primary text-on-primary rounded-full px-5 py-2.5
+           text-sm font-semibold hover:bg-secondary active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100
+           transition cursor-pointer select-none;
   }
+}
+
+/* Respect the iOS home-indicator / notch on fixed bottom bars. */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Barely-there paper/canvas grain on big cream sections — makes them feel tactile
+   and crafted rather than flat-digital. Sits behind the section's content. */
+.texture-grain {
+  position: relative;
+  isolation: isolate;
+}
+.texture-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Branded loader — a brushstroke that paints itself in, over and over.
+   The path uses pathLength="100" so the dash math is exact regardless of its
+   real geometric length (that's what makes the draw finish cleanly). */
+@keyframes brush-draw {
+  0% { stroke-dashoffset: 100; opacity: 0.15; }
+  45% { stroke-dashoffset: 0; opacity: 1; }
+  65% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0.15; }
+}
+.brush-draw {
+  stroke-dasharray: 100;
+  animation: brush-draw 1.8s ease-in-out infinite;
+}
+@keyframes brand-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.brand-rise { animation: brand-rise 0.5s ease-out both; }
+
+/* Lightweight shimmer for skeleton loaders. */
+@keyframes qskeleton {
+  0% { opacity: 1; }
+  50% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+.skeleton {
+  background: var(--color-surface-container);
+  border-radius: 0.75rem;
+  animation: qskeleton 1.4s ease-in-out infinite;
+}
+
+/* Tap highlight off for a cleaner native feel on mobile. */
+@media (hover: none) {
+  a, button { -webkit-tap-highlight-color: transparent; }
 }

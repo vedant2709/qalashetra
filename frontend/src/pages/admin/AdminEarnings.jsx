@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import PageLoader from "../../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -14,7 +15,7 @@ export default function AdminEarnings() {
   }, []);
 
   if (error) return <div className="text-on-error-container">{error}</div>;
-  if (!data) return <div className="text-on-surface-variant">Loading…</div>;
+  if (!data) return <PageLoader fullscreen={false} />;
 
   const { commissionRate, completed, upcoming, outstandingBalance } = data;
   const cutPct = Math.round(commissionRate * 100);

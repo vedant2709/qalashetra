@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import PageLoader from "../components/PageLoader";
 
 export default function ArtistProfile() {
   const { user, refresh } = useAuth();
@@ -117,7 +118,7 @@ export default function ArtistProfile() {
       {msg && <div className="text-body-sm text-on-secondary bg-secondary rounded-xl px-3 py-2">{msg}</div>}
 
       {!catalog ? (
-        <div className="text-on-surface-variant">Loading…</div>
+        <PageLoader fullscreen={false} />
       ) : (
         <>
           <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)] space-y-4">

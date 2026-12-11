@@ -30,6 +30,7 @@ export const CATALOG = {
         label: "Live Painting",
         pricingType: "duration",   // Type A
         teamSized: false,          // single-artist model: one artist per booking
+        comingSoon: true,          // not bookable yet — shown as "Coming soon"
         packages: {
             mini_2h: { label: "Mini · 2 hrs", price: 5000 },
             half_4h: { label: "Half Day · 4 hrs", price: 8000 },
@@ -40,6 +41,7 @@ export const CATALOG = {
         label: "Mehndi",
         pricingType: "people",     // Type B
         teamSized: false,          // the package itself covers "up to N people"
+        comingSoon: true,
         packages: {
             upto_5: { label: "Up to 5 people", price: 2500 },
             upto_10: { label: "Up to 10 people", price: 4500 },
@@ -50,6 +52,7 @@ export const CATALOG = {
         label: "Nail Art",
         pricingType: "people",     // Type B
         teamSized: false,
+        comingSoon: true,
         packages: {
             upto_5: { label: "Up to 5 people", price: 1800 },
             upto_10: { label: "Up to 10 people", price: 3200 },
@@ -60,6 +63,7 @@ export const CATALOG = {
         label: "Bridal Mehndi",
         pricingType: "fixed",      // Type C
         teamSized: false,
+        comingSoon: true,
         packages: {
             bridal: { label: "Bridal · full hands & feet", price: 8000 },
         },

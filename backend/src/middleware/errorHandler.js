@@ -1,3 +1,5 @@
+import { captureError } from "../config/sentry.js";
+
 const errorHandler = (err, req, res, next) => {
     let statusCode = err.statusCode || 500;
     let message = err.message || "Error";
@@ -21,6 +23,7 @@ const errorHandler = (err, req, res, next) => {
     // Never leak internal details (stack traces, DB messages) on a real 500.
     if (statusCode === 500) {
         console.error(err); // log the real crash server-side only
+        captureError(err, { path: req.originalUrl, method: req.method }); // → Sentry (no-op if off)
         message = "Server error";
     }
 

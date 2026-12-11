@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { timeRange } from "../../lib/time";
+import PageLoader from "../../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -38,7 +39,7 @@ export default function AdminLeads() {
       )}
 
       {!leads ? (
-        <div className="text-on-surface-variant">Loading…</div>
+        <PageLoader fullscreen={false} />
       ) : leads.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
           No open leads right now.

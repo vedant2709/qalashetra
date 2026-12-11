@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { timeRange, eventInstantMs, clockIST } from "../lib/time";
+import PageLoader from "../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const GRACE_MIN = 15;
@@ -67,7 +68,7 @@ export default function ArtistDashboard() {
   }
 
   if (error) return <div className="text-on-error-container">{error}</div>;
-  if (!data) return <div className="text-on-surface-variant">Loading…</div>;
+  if (!data) return <PageLoader fullscreen={false} />;
 
   const { gigs, earnings } = data;
   const keepPct = Math.round((1 - earnings.commissionRate) * 100);

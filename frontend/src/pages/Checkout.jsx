@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { payForBooking, loadRazorpay } from "../lib/pay";
+import PageLoader from "../components/PageLoader";
 import { timeRange } from "../lib/time";
 import PromoSection from "../components/PromoSection";
 
@@ -42,7 +43,7 @@ export default function Checkout() {
   };
 
   if (error && !booking) return <div className="text-on-error-container">{error}</div>;
-  if (!booking) return <div className="text-on-surface-variant">Loading…</div>;
+  if (!booking) return <PageLoader fullscreen={false} />;
 
   const unpaid = booking.status === "requested";
   const welcomeDiscount = booking.firstBookingDiscount || 0;

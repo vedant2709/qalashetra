@@ -56,6 +56,7 @@ export const createBooking = async (client, input) => {
     const builtItems = items.map((sel) => {
         const service = CATALOG[sel.service];
         if (!service) throw httpError(`Unknown service: ${sel.service}`, 400);
+        if (service.comingSoon) throw httpError(`${service.label} isn't available for booking yet`, 400);
 
         const pkg = service.packages[sel.packageId];
         if (!pkg) throw httpError(`Unknown package "${sel.packageId}" for ${sel.service}`, 400);

@@ -5,6 +5,8 @@ import { useAuth } from "./auth/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminRoute from "./components/AdminRoute";
 import ArtistRoute from "./components/ArtistRoute";
+import ScrollToTop from "./components/ScrollToTop";
+import PageLoader from "./components/PageLoader";
 
 // Everything else is code-split, so a visitor only downloads the chunks for the
 // pages they actually open (clients never pull the admin/artist bundles).
@@ -30,15 +32,12 @@ export default function App() {
   const artistHome = user?.artistApproval === "approved" ? "/artist/dashboard" : "/artist/profile";
 
   if (loading) {
-    return (
-      <div className="min-h-screen grid place-items-center text-on-surface-variant">Loading…</div>
-    );
+    return <PageLoader />;
   }
 
   return (
-    <Suspense
-      fallback={<div className="min-h-screen grid place-items-center text-on-surface-variant">Loading…</div>}
-    >
+    <Suspense fallback={<PageLoader />}>
+    <ScrollToTop />
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />

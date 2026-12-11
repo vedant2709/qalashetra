@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
+import PageLoader from "../../components/PageLoader";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 
@@ -134,7 +135,7 @@ export default function AdminPromos() {
 
       {/* List */}
       {!promos ? (
-        <div className="text-on-surface-variant">Loading…</div>
+        <PageLoader fullscreen={false} />
       ) : promos.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-8 text-center text-on-surface-variant">
           No promo codes yet — create one above.
