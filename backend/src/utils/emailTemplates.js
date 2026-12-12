@@ -7,6 +7,8 @@
  * cascade. A matching plain-text part is included for deliverability.
  */
 
+import { termsHtml, termsText } from "./terms.js";
+
 const BRAND = "Qalashetra";
 const INR = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -143,14 +145,16 @@ export const advancePaymentEmail = ({ name, booking }) => ({
          <p style="color:#8a817c;font-size:13px;line-height:1.6;margin:18px 0 0">
             Event: <strong style="color:#4a423d">${eventWhenOf(booking)}</strong><br>
             Booking ref: <strong style="color:#4a423d">${booking._id}</strong>
-         </p>`,
+         </p>
+         ${termsHtml()}`,
     ),
     text:
         `Advance received, ${name || "there"}!\n\n` +
         `Your ${BRAND} booking is confirmed.\n` +
         `Total: ${INR(booking.totalPrice)} · Advance paid: ${INR(booking.advanceAmount)} · ` +
         `Balance due after event: ${INR(booking.balanceAmount)}.\n` +
-        `Event: ${eventWhenOf(booking)}\nBooking ref: ${booking._id}\n`,
+        `Event: ${eventWhenOf(booking)}\nBooking ref: ${booking._id}\n\n` +
+        termsText(),
 });
 
 // Balance (60%) collected — payment complete.

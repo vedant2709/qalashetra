@@ -6,6 +6,7 @@ import { payForBooking, loadRazorpay } from "../lib/pay";
 import PageLoader from "../components/PageLoader";
 import { timeRange } from "../lib/time";
 import PromoSection from "../components/PromoSection";
+import TermsModal from "../components/TermsModal";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -26,6 +27,8 @@ export default function Checkout() {
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false);
+  const [agreed, setAgreed] = useState(false); // must accept T&C before paying the advance
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const load = useCallback(() => {
     setError("");
@@ -62,8 +65,11 @@ export default function Checkout() {
   // 40% advance now, 60% after the event. Indicative here; the server computes
   // and locks the exact amounts when the advance order is created.
   const ADVANCE_PCT = 40;
-  const advanceDue = booking.advanceAmount ?? Math.round((booking.totalPrice * ADVANCE_PCT) / 100);
-  const balanceDue = booking.balanceAmount ?? booking.totalPrice - advanceDue;
+  // Stored amounts are only populated once the advance order is created (they
+  // default to 0 before that), so fall back to the computed 40/60 split.
+  const computedAdvance = Math.round((booking.totalPrice * ADVANCE_PCT) / 100);
+  const advanceDue = booking.advanceAmount > 0 ? booking.advanceAmount : computedAdvance;
+  const balanceDue = booking.balanceAmount > 0 ? booking.balanceAmount : booking.totalPrice - advanceDue;
 
   // Which payment stage this page is for. Any unpaid "requested" booking can pay
   // the advance here (incl. WhatsApp/callback leads sent a link by admin); the
@@ -236,10 +242,37 @@ export default function Checkout() {
 
         {error && <div className="mt-3 text-body-sm text-on-error-container bg-error-container rounded-xl px-3 py-2">{error}</div>}
 
+        {/* Terms & Conditions gate — required before paying the advance */}
+        {canPayAdvance && (
+          <label className="mt-4 flex items-start gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-secondary shrink-0"
+            />
+            <span className="text-body-sm text-on-surface">
+              I have read and agree to the{" "}
+              <button
+                type="button"
+                onClick={() => setTermsOpen(true)}
+                className="text-secondary font-medium underline hover:text-primary"
+              >
+                Terms &amp; Conditions
+              </button>
+              .
+            </span>
+          </label>
+        )}
+
         {/* Action */}
         {canPayAdvance ? (
-          <button onClick={() => handlePay("advance")} disabled={paying} className="btn-primary w-full mt-4 py-3">
-            {paying ? "Opening payment…" : `Pay ${RUPEE(advanceDue)} advance now`}
+          <button
+            onClick={() => handlePay("advance")}
+            disabled={paying || !agreed}
+            className="btn-primary w-full mt-3 py-3"
+          >
+            {paying ? "Opening payment…" : !agreed ? "Agree to the Terms to continue" : `Pay ${RUPEE(advanceDue)} advance now`}
           </button>
         ) : canPayBalance ? (
           <button onClick={() => handlePay("balance")} disabled={paying} className="btn-primary w-full mt-4 py-3">
@@ -262,6 +295,8 @@ export default function Checkout() {
       <Link to="/bookings" className="inline-block text-label-md font-label-md text-on-surface-variant hover:text-primary">
         ← Back to My Bookings
       </Link>
+
+      <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );
 }

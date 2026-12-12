@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import PageLoader from "../components/PageLoader";
+import VerifyNudge from "../components/VerifyNudge";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const fromPrice = (svc) => Math.min(...Object.values(svc.packages).map((p) => p.price));
@@ -95,6 +96,7 @@ export default function ServiceDetails() {
       </header>
 
       <main className="w-full pt-20 pb-24 md:pb-0">
+        <VerifyNudge />
         {/* Not found / error */}
         {error && !catalog && (
           <div className="max-w-7xl mx-auto px-margin md:px-margin-lg pt-10">

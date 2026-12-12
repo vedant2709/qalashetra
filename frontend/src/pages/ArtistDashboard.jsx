@@ -110,8 +110,21 @@ export default function ArtistDashboard() {
           </div>
         ) : (
           <div className="space-y-4">
-            {gigs.map((g) => (
-              <div key={g._id} className="bg-surface-container-lowest rounded-2xl border border-outline-variant/40 p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)]">
+            {gigs.map((g) => {
+              const startMs = eventInstantMs(g.eventDate, g.startTime);
+              const opensMs = startMs != null ? startMs - GRACE_MIN * 60000 : null;
+              const canStart = g.status === "assigned" && opensMs != null && now >= opensMs;
+              const overdue = g.status === "assigned" && startMs != null && now >= startMs;
+              const endMs = eventInstantMs(g.eventDate, g.endTime);
+              const endPassed = g.status === "in_progress" && endMs != null && now >= endMs;
+              const overtime = g.overtimeMinutes || 0;
+              return (
+              <div
+                key={g._id}
+                className={`bg-surface-container-lowest rounded-2xl border p-5 shadow-[0_4px_20px_-6px_rgba(10,41,71,0.06)] ${
+                  overdue ? "border-error/50 ring-1 ring-error/20" : "border-outline-variant/40"
+                }`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="font-headline-sm text-headline-sm text-primary capitalize">
@@ -122,9 +135,16 @@ export default function ArtistDashboard() {
                       {timeRange(g.startTime, g.endTime) && ` · ${timeRange(g.startTime, g.endTime)}`} · {g.location?.city || g.location?.address} · Host: {g.clientName}
                     </div>
                   </div>
-                  <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full font-semibold ${STATUS[g.status] || "bg-surface-variant"}`}>
-                    {STATUS_LABEL[g.status] || g.status}
-                  </span>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <span className={`text-label-sm font-label-sm px-2.5 py-1 rounded-full font-semibold ${STATUS[g.status] || "bg-surface-variant"}`}>
+                      {STATUS_LABEL[g.status] || g.status}
+                    </span>
+                    {overdue && (
+                      <span className="inline-flex items-center gap-1 text-label-sm font-label-sm px-2.5 py-1 rounded-full font-semibold bg-error-container text-on-error-container">
+                        <span className="material-symbols-outlined text-[14px]">schedule</span> Overdue to start
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -166,59 +186,64 @@ export default function ArtistDashboard() {
                 </div>
 
                 {/* Time-gated check-in / check-out */}
-                {(() => {
-                  const startMs = eventInstantMs(g.eventDate, g.startTime);
-                  const opensMs = startMs != null ? startMs - GRACE_MIN * 60000 : null;
-                  const canStart = g.status === "assigned" && opensMs != null && now >= opensMs;
-                  const overtime = g.overtimeMinutes || 0;
-                  return (
-                    <div className="mt-4 flex flex-wrap items-center gap-3">
-                      {g.status === "assigned" && (
-                        <>
-                          <button
-                            onClick={() => act(api.startGig, g._id)}
-                            disabled={!canStart || busyId === g._id}
-                            className="btn-primary px-5 py-2.5 disabled:opacity-50"
-                          >
-                            {busyId === g._id ? "Starting…" : "Start gig"}
-                          </button>
-                          {!canStart && opensMs != null && (
-                            <span className="text-body-sm text-on-surface-variant">
-                              Unlocks at {clockIST(new Date(opensMs))} (15 min before start)
-                            </span>
-                          )}
-                        </>
-                      )}
-
-                      {g.status === "in_progress" && (
-                        <>
-                          <button
-                            onClick={() => act(api.endGig, g._id)}
-                            disabled={busyId === g._id}
-                            className="rounded-xl border border-error/60 px-5 py-2.5 text-label-md font-label-md text-error hover:bg-error/10 transition disabled:opacity-50"
-                          >
-                            {busyId === g._id ? "Ending…" : "End gig"}
-                          </button>
-                          <span className="text-body-sm text-tertiary font-medium">
-                            Started {clockIST(g.startedAt)}
-                          </span>
-                        </>
-                      )}
-
-                      {g.status === "completed" && (g.startedAt || g.endedAt) && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  {g.status === "assigned" && (
+                    <>
+                      <button
+                        onClick={() => act(api.startGig, g._id)}
+                        disabled={!canStart || busyId === g._id}
+                        className="btn-primary px-5 py-2.5 disabled:opacity-50"
+                      >
+                        {busyId === g._id ? "Starting…" : "Start gig"}
+                      </button>
+                      {!canStart && opensMs != null && (
                         <span className="text-body-sm text-on-surface-variant">
-                          {g.startedAt && `Started ${clockIST(g.startedAt)}`}
-                          {g.endedAt && ` · Ended ${clockIST(g.endedAt)}`}
-                          {overtime > GRACE_MIN && (
-                            <span className="text-error font-medium"> · Ran {overtime} min over</span>
-                          )}
+                          Unlocks at {clockIST(new Date(opensMs))} (15 min before start)
                         </span>
                       )}
-                    </div>
-                  );
-                })()}
+                      {overdue && (
+                        <span className="inline-flex items-center gap-1.5 text-body-sm text-error font-medium">
+                          <span className="material-symbols-outlined text-[16px]">schedule</span>
+                          Running late — start now to log your check-in.
+                        </span>
+                      )}
+                    </>
+                  )}
+
+                  {g.status === "in_progress" && (
+                    <>
+                      <button
+                        onClick={() => act(api.endGig, g._id)}
+                        disabled={busyId === g._id}
+                        className="rounded-xl border border-error/60 px-5 py-2.5 text-label-md font-label-md text-error hover:bg-error/10 transition disabled:opacity-50"
+                      >
+                        {busyId === g._id ? "Ending…" : "End gig"}
+                      </button>
+                      <span className="text-body-sm text-tertiary font-medium">
+                        Started {clockIST(g.startedAt)}
+                      </span>
+                      {endPassed && (
+                        <span className="inline-flex items-center gap-1.5 text-body-sm text-secondary font-medium">
+                          <span className="material-symbols-outlined text-[16px]">schedule</span>
+                          Scheduled end has passed — tap End gig when you're done.
+                        </span>
+                      )}
+                    </>
+                  )}
+
+                  {g.status === "completed" && (g.startedAt || g.endedAt) && (
+                    <span className="text-body-sm text-on-surface-variant">
+                      {g.startedAt && `Started ${clockIST(g.startedAt)}`}
+                      {g.endedAt && ` · Ended ${clockIST(g.endedAt)}`}
+                      {overtime > GRACE_MIN && (
+                        <span className="text-error font-medium"> · Ran {overtime} min over</span>
+                      )}
+                    </span>
+                  )}
+                </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -24,6 +24,8 @@ export const CATALOG = {
             h3: { label: "3 hours", price: 7000 },
             h4: { label: "4 hours", price: 9000 },
             h5: { label: "5 hours", price: 11000 },
+            // TEMPORARY — live Razorpay smoke test (40% advance = ₹4). DELETE after testing.
+            test10: { label: "⚙️ Live test · ₹10", price: 10 },
         },
     },
     doodle: {

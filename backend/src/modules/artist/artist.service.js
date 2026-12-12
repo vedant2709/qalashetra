@@ -6,6 +6,7 @@ import cloudinary, { configured } from "../../config/cloudinary.js";
 import {
     PLATFORM_COMMISSION_RATE,
     CHECKIN_GRACE_MINUTES,
+    MAX_OVERTIME_MINUTES,
     IST_OFFSET_MINUTES,
 } from "../../config/platform.js";
 
@@ -70,7 +71,9 @@ export const endGig = async (userId, bookingId) => {
     booking.endedAt = now;
     if (booking.endTime) {
         const end = eventInstant(booking.eventDate, booking.endTime);
-        booking.overtimeMinutes = Math.max(0, Math.round((now.getTime() - end.getTime()) / 60000));
+        const raw = Math.max(0, Math.round((now.getTime() - end.getTime()) / 60000));
+        // Cap so a forgotten check-out doesn't record absurd overtime.
+        booking.overtimeMinutes = Math.min(raw, MAX_OVERTIME_MINUTES);
     }
     booking.status = "completed";
     await booking.save();

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import VerifyNudge from "../components/VerifyNudge";
 
 // Each slide/card links to its dedicated Service Details page.
 const serviceLink = (key) => `/services/${key}`;
@@ -195,6 +196,7 @@ export default function Landing() {
       </header>
 
       <main className="w-full pt-20 bg-surface">
+        <VerifyNudge />
         <div className="flex flex-col w-full">
           {/* ─── Hero: services slider ─── */}
           <section className="w-full px-margin md:px-margin-lg pt-6 md:pt-8">

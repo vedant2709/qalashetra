@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
-import razorpay from "../../config/razorpay.js";
+import razorpay, { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } from "../../config/razorpay.js";
 import Booking from "../../models/Booking.js";
 import User from "../../models/User.js";
 import { ADVANCE_PERCENT } from "../../config/platform.js";
@@ -126,7 +126,7 @@ export const createOrder = async (bookingId, user, phase = "advance") => {
         orderId: order.id,
         amount: order.amount,
         currency: order.currency,
-        keyId: process.env.RAZORPAY_KEY_ID, // public key — safe for the browser
+        keyId: RAZORPAY_KEY_ID, // public key — safe for the browser
         bookingId: booking._id,
         phase,
     };
@@ -143,7 +143,7 @@ export const verifyPayment = async (data, user) => {
     }
 
     const expected = crypto
-        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "")
+        .createHmac("sha256", RAZORPAY_KEY_SECRET)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest("hex");
     if (expected !== razorpay_signature) {
@@ -162,7 +162,7 @@ export const verifyPayment = async (data, user) => {
  * by matching the captured order against the booking's stage order ids.
  */
 export const handleWebhook = async (rawBody, signature) => {
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const secret = RAZORPAY_WEBHOOK_SECRET;
     if (!secret) throw httpError("Webhook not configured", 503);
 
     const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import PageLoader from "../components/PageLoader";
+import VerifyNudge from "../components/VerifyNudge";
 
 const RUPEE = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const fromPrice = (svc) => Math.min(...Object.values(svc.packages).map((p) => p.price));
@@ -54,6 +55,7 @@ export default function Services() {
       </header>
 
       <main className="w-full pt-20">
+        <VerifyNudge />
         {/* Breadcrumb */}
         <div className="max-w-7xl mx-auto px-margin md:px-margin-lg pt-6">
           <Link to="/" className="inline-flex items-center gap-1 font-label-sm text-label-sm text-on-surface-variant hover:text-primary transition-colors">
